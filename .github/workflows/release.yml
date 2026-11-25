@@ -267,3 +267,16 @@ jobs:
             SboxServerConsole-linux-x64.tar.gz
             SHA256SUMS
           body_path: release_notes.md
+
+  # Last job: scan the release this run just published. It is created with the
+  # workflow's own token, which starts no other workflow, so the release-event
+  # scan would not run for it; the daily scan in artifact-scan.yml stays as well
+  # (Security 2026-11-25). Read-only and given no secrets.
+  scan:
+    name: Scan the published release
+    needs: [publish]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/artifact-scan.yml
+    with:
+      tag: ${{ github.ref_name }}
