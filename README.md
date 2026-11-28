@@ -157,7 +157,7 @@ curl -X POST "http://127.0.0.1:27019/execute?collect=1" \
   -H "X-RCON-Password: YourPassword" -d '{"cmd":"status"}'
 ```
 
-`POST /server/start`, `/server/stop` and `/server/restart` start and stop the game server while SboxServerConsole keeps running. On Windows, send them with `Content-Length: 0` or a `{}` body, or Windows answers `411 Length Required`. `POST /chat` sends a chat message with the game's `say` command. Many games have no `say`, the unmodded `facepunch.sandbox` included, and the API answers `422` on those.
+`POST /server/start`, `/server/stop` and `/server/restart` start and stop the game server while SboxServerConsole keeps running. On Windows, send them with `Content-Length: 0` or a `{}` body, or Windows answers `411 Length Required`. `POST /chat` sends a chat message with the server's `say` command. s&box builds before 26.11.24 have no `say` unless the game adds one, and the API answers `422` on those.
 
 ---
 

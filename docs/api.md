@@ -115,15 +115,16 @@ With `collect=1`: returns lines that arrived in the next 250 ms.
 Body: `{"text": "server restarting in 5 minutes"}`. `text` <= 512 chars,
 no newlines or other control characters (`400`).
 
-Sends the text with the game's `say` command and appends a `stream:"chat"`
+Sends the text with the server's `say` command and appends a `stream:"chat"`
 entry on success:
 
 ```json
 {"ok":true}
 ```
 
-`say` belongs to the running game, not to the s&box engine, and many games have
-none (the stock `facepunch.sandbox` does not). When the server answers
+Since s&box 26.11.24 (November 2026) the engine has its own `say` command.
+Before that, `say` came from the running game, and many games had none, the
+unmodded `facepunch.sandbox` included. When the server answers
 `Unknown Command 'say'` within a second, the route returns `422` and records
 nothing in the chat stream, so a broadcast nobody received is never reported as
 sent.
@@ -293,6 +294,6 @@ reparse point) are never listed or served either, since one can point outside
 | 409 | Lifecycle no-op (already running / already stopped) |
 | 411 | Windows only, emitted by HTTP.sys: empty-body POST with no `Content-Length` |
 | 413 | Body > 4 KiB |
-| 422 | `/chat`: the running game has no `say` command |
+| 422 | `/chat`: the server has no `say` command (s&box builds before 26.11.24) |
 | 429 | Stream client cap reached, or too many wrong passwords from this address |
 | 503 | Child not running, or rcon-password not configured |
