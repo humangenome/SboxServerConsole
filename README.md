@@ -132,7 +132,7 @@ Facepunch's [dedicated server guide](https://sbox.game/dev/doc/networking/dedica
 
 4. Open `http://127.0.0.1:27019/` in a browser on the same computer and enter the RCON password. Loading the game can take a minute.
 
-To start it with Windows, install it as a service. Press Ctrl+C in the window from step 3 first, then run this in PowerShell as Administrator:
+To start it with Windows, install it as a service. Press Ctrl+C in the window from step 3 first. Then search for PowerShell in the Start menu, right-click it, choose **Run as administrator** and run:
 
 ```powershell
 cd C:\sbox-server
