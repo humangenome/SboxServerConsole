@@ -72,7 +72,7 @@ See the server's name, player count and player list, its memory and CPU time, an
 
 - **Source RCON:** any Source RCON client, such as [mcrcon](https://github.com/Tiiffi/mcrcon) or [rcon-cli](https://github.com/itzg/rcon-cli), can run console commands and read the replies.
 - **Crash restarts:** if the server crashes, SboxServerConsole starts it again after a short wait. If it crashes again after 5 restarts in 10 minutes, SboxServerConsole leaves it stopped and exits with code 4 so systemd or a Windows service can take over. Restarts you ask for don't count.
-- **Audit log and Discord alerts:** every command, RCON login, ban change, scheduled run and restart you ask for is written to an audit log, with a new file every 10 MB. Add a Discord webhook to post joins and leaves, when SboxServerConsole starts or closes the server, and when it gives up on one that keeps crashing.
+- **Audit log and Discord alerts:** every command, RCON login, ban change, scheduled run and restart you ask for is written to an audit log, with a new file every 10 MB. Add a Discord webhook (`discord-webhook`) to post joins and leaves, when SboxServerConsole starts or closes the server, and when it gives up on one that keeps crashing.
 - **HTTP API:** everything the dashboard does is an HTTP call with JSON in and out, including a live console feed (Server-Sent Events) that picks up where it left off after a reconnect. It can also list and read the files in your logs folder (`logs-dir`). Reference: [`docs/api.md`](docs/api.md).
 
 ---
@@ -130,7 +130,7 @@ Facepunch's [dedicated server guide](https://sbox.game/dev/doc/networking/dedica
    .\SboxServerConsole.exe --config-file .\config.json
    ```
 
-4. Open `http://127.0.0.1:27019/` in a browser on the same computer and enter the RCON password.
+4. Open `http://127.0.0.1:27019/` in a browser on the same computer and enter the RCON password. Loading the game can take a minute.
 
 To start it with Windows, install it as a service. Press Ctrl+C in the window from step 3 first, then run this in PowerShell as Administrator:
 
@@ -199,7 +199,7 @@ The server's own command line goes in `child-args`:
 | `+sv_password <password>` | Password protection (s&box 26.10.27 and later) |
 | `+net_game_server_token <token>` | Keeps the same SteamID at every start. [Create a token](https://steamcommunity.com/dev/managegameservers) with app ID `590830` |
 
-Double quotes group words, and in the JSON file each one is written `\"`. Every other character reaches the server as written.
+Double quotes group words, and in the JSON file each one is written `\"`. Every other character reaches the server as written. If you change `+port` or `+net_query_port`, change `child-port` and `query-port` in the config to match. `listen-port` (dashboard and API) and `rcon-port` can stay as they are.
 
 ### Settings
 
