@@ -146,7 +146,7 @@ The service runs as Windows' own LocalSystem account, and the `reg` lines give t
 
 ### Linux (x64)
 
-1. Make the folders the example config writes to, for the user that runs the server (`sbox` here):
+1. If you're still `sbox`, go back to your own account with `exit`. Then make the folders the example config writes to, for the user that runs the server (`sbox` here):
 
    ```bash
    sudo install -d -o sbox -g sbox /var/log/sboxconsole /var/lib/sboxconsole
