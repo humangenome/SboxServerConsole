@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Worked example: drive SboxServerConsole from curl. Set HOST and RCON_PASSWORD to match
-# your install. All authenticated calls accept either:
-#   - X-RCON-Password header (preferred)
-#   - ?password=... query string (fallback for browser EventSource)
+# SboxServerConsole from curl. Needs bash, curl and jq. Run it with your RCON password:
+#   RCON_PASSWORD='YourPassword' bash examples/curl.sh
+# It adds one ban and one scheduled job, so delete those two afterwards.
+# Set HOST too if the API isn't on http://127.0.0.1:27019. Every call except /health
+# sends the password in the X-RCON-Password header.
 
 HOST="${HOST:-http://127.0.0.1:27019}"
 # Not PWD: the shell always sets that to the current directory, so the guard
@@ -20,9 +21,9 @@ curl -s -H "$H" "$HOST/history?count=50" | jq '.entries[-5:]'
 curl -s -H "$H" -H 'Content-Type: application/json' \
   -d '{"cmd":"status"}' "$HOST/execute?collect=1" | jq .
 
-# Add a ban
+# Add a ban. Use the player's own SteamID64; this one belongs to nobody.
 curl -s -H "$H" -H 'Content-Type: application/json' \
-  -d '{"steamid":"76561198000000001","reason":"griefing"}' \
+  -d '{"steamid":"76561202255233023","reason":"griefing"}' \
   "$HOST/bans" | jq .
 
 # Add a recurring scheduled command (every 30 minutes). The id is optional;

@@ -1,4 +1,8 @@
-"""Minimal Python client for SboxServerConsole. Uses only stdlib."""
+"""Minimal Python client for SboxServerConsole. Uses only the standard library.
+
+Run it with your RCON password in the RCON_PASSWORD environment variable, and HOST
+if the API isn't on http://127.0.0.1:27019.
+"""
 
 import json
 import urllib.request
@@ -6,9 +10,10 @@ from urllib.parse import quote
 
 
 class SboxConsole:
-    def __init__(self, base: str, password: str, timeout: float = 10.0):
+    def __init__(self, base: str, password: str, timeout: float = 30.0):
         self.base = base.rstrip("/")
         self.password = password
+        # A restart can take 15 seconds or more when the server won't shut down.
         self.timeout = timeout
 
     def _req(self, method: str, path: str, body=None):
