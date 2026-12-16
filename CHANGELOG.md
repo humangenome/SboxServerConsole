@@ -233,6 +233,6 @@ Initial public release.
 
 ### Known caveats
 
-- **Unsigned release binary.** The published `SboxServerConsole.exe` carries no Authenticode signature. SmartScreen will warn on first run; mark-of-the-web on browser-downloaded zips may need `Unblock-File`. Build from source if your environment forbids unsigned binaries. See [Trust & First-Run Warning](README.md#trust--first-run-warning).
+- **Unsigned release binary.** The published `SboxServerConsole.exe` carries no Authenticode signature. SmartScreen will warn on first run; mark-of-the-web on browser-downloaded zips may need `Unblock-File`. Build from source if your environment forbids unsigned binaries. See [Trust and first run](README.md#trust-and-first-run).
 - **Windows-only release builds.** The published binary targets `win-x64` self-contained. The .NET 8 source compiles cleanly under Linux but the Job Object + ConPTY supervision code paths are Windows-specific.
 - **`+port` and Steam Datagram Relay.** s&box clients connect via Steam Datagram Relay using SteamID, not direct UDP. `+port` still binds for A2S query traffic and the legacy Source-style listener, but most player connections come over the relay. Forward `+port` and `+net_query_port` UDP for server-browser visibility regardless.

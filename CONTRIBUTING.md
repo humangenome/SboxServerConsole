@@ -4,7 +4,7 @@ Bug reports, fixes and new features are welcome.
 
 ## Found a bug?
 
-Open an [issue](https://github.com/HumanGenome/SboxServerConsole/issues). Include what happened, what you expected, your SboxServerConsole version, and (if possible) a snippet from the audit log.
+Open an [issue](https://github.com/HumanGenome/SboxServerConsole/issues). Include what happened, what you expected, your SboxServerConsole version and, if you can, the matching lines from the audit log. Take out passwords, webhook addresses and player names first.
 
 ## Want to add something?
 
@@ -15,18 +15,20 @@ Open an [issue](https://github.com/HumanGenome/SboxServerConsole/issues). Includ
 
 Match the existing style: 4-space indent, file-scoped namespaces, `PascalCase` for public members and `_camelCase` for private fields. If you change an HTTP route or a setting, update `docs/api.md` too; the tests compare the two.
 
-## Build / publish
+## Build
 
-```
+You need the .NET 10 SDK.
+
+```bash
 dotnet build src/SboxServerConsole.csproj -c Release
 
-# Windows binary
+# Windows program
 dotnet publish src/SboxServerConsole.csproj -c Release -r win-x64 \
   --self-contained -p:PublishSingleFile=true -o publish/win-x64
 
-# Linux binary
+# Linux program
 dotnet publish src/SboxServerConsole.csproj -c Release -r linux-x64 \
   --self-contained -p:PublishSingleFile=true -o publish/linux-x64
 ```
 
-Both publishes work cross-platform: a Linux dev box can produce the Windows binary, and vice versa. The release pipeline runs both publishes on a Linux runner and ships the resulting single-file binaries plus zip/tarball bundles as GitHub release assets.
+Both work on Windows and Linux. The release workflow builds both on Linux. The tests run on Linux too, and `tests/windows-smoke.ps1` checks the Windows program.
