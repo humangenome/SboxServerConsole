@@ -45,7 +45,7 @@ Open the dashboard in a browser to watch the server's console live, type command
 
 SboxServerConsole kicks a banned player the moment they connect. With players on the whitelist, only they can join. With an empty whitelist, anyone can. Adding the first player doesn't kick anyone already on the server, so kick them from the Players tab if they should go. Both lists are saved as JSON files and kept across restarts. A list file that can't be read is set aside, never overwritten.
 
-The s&box dedicated server ignores `+maxplayers`. Set `max-players` instead, and a player who joins a full server is kicked with the message "Server is full."
+Since s&box 26.12.15 the dedicated server keeps the `+maxplayers` limit itself. Older builds ignore it: set `max-players` instead, and a player who joins a full server is kicked with the message "Server is full."
 
 <p align="center">
   <img src="docs/screenshots/bans-1.4.1.png" alt="The dashboard's Bans tab with two banned SteamIDs, their reasons and unban buttons" width="400">
