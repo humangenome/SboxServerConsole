@@ -68,10 +68,10 @@ kept deliberately; existing clients key off it. Do not rename it.
 `server` is the last A2S_INFO snapshot, or `null` when the poller is disabled
 (`--query-poll-sec 0`) or has not answered yet.
 
-`player_limit` is the agent's own limit, `--max-players` (`0` = none). A dedicated
-s&box server ignores `+maxplayers`, so `server.max_players` is what the game itself
-reports (32 for most games), not the limit the agent enforces. The dashboard shows
-`player_limit` when it is set.
+`player_limit` is the agent's own limit, `--max-players` (`0` = none).
+`server.max_players` is what the server reports over A2S: its `+maxplayers` on
+s&box 26.12.15 and later, and the game's own figure (32 for most games) on older
+builds, which ignore `+maxplayers`. The dashboard shows `player_limit` when it is set.
 
 `child_pid` is the process the agent started. On Windows that is the PowerShell
 wrapper that gives the server its console; `server_pid` is the s&box server
@@ -172,8 +172,9 @@ output, so the roster, bans and the allowlist cannot see joins either.
 
 With `--max-players N`, a player who joins while N players are already in this
 roster is kicked with the reason `Server is full.` (the `--kick-command` with that
-reason added). A dedicated s&box server ignores `+maxplayers`. A banned joiner, or
-one the allowlist refuses, gets only that kick.
+reason added). s&box 26.12.15 and later also turn away joiners past `+maxplayers`
+themselves; older builds ignore it. A banned joiner, or one the allowlist refuses,
+gets only that kick.
 
 The server's output is untrusted input: chat and display names land on it too. With
 the default regexes, only the engine's own lines change the roster: the time prefix,
