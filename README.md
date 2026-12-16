@@ -181,7 +181,7 @@ The unit uses the `sbox` user and the folders above. If yours are different, edi
 
 ### Join your server
 
-When the game has loaded, the server's console shows `Server started!` and a SteamID. Players open the console in s&box and type `connect`, a space and that SteamID. If you set a password, it goes after the SteamID.
+When the game has loaded, the server's console shows `Server started!` and a SteamID. Players open the console in s&box and type `connect <SteamID>`, or `connect <SteamID> <password>` if you set one.
 
 The SteamID is new at every start unless you set `+net_game_server_token` (below).
 
