@@ -285,5 +285,15 @@ jobs:
             echo "::error::release ${id} is no longer a draft after the upload"
             exit 1
           fi
-          jq -r '.assets[] | "\(.name) \(.size)"' <<<"${after}"
+          # Every file in the draft, by the SHA-256 GitHub itself reports for it, has to be in this run's
+          # SHA256SUMS, and every file in the list in the draft. The list can't hold its own checksum,
+          # so that one is taken from the file.
+          built="$({ cat SHA256SUMS; sha256sum SHA256SUMS; } | awk '{ print $2, "sha256:" $1 }' | sort)"
+          held="$(jq -r '.assets[] | "\(.name) \(.digest // "no digest")"' <<<"${after}" | sort)"
+          echo "${held}"
+          if [ "${held}" != "${built}" ]; then
+            echo "::error::the files in the draft are not the ones this run built (< SHA256SUMS of this run, > the draft); don't publish it"
+            diff <(echo "${built}") <(echo "${held}") || true
+            exit 1
+          fi
           echo "Draft ${TAG} (release ${id}) holds this run's files."
