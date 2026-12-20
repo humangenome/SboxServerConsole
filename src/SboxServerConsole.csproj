@@ -11,7 +11,7 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <Version>1.6.5</Version>
     <Authors>HumanGenome</Authors>
-    <Description>Cross-platform process agent for the s&amp;box dedicated server. Source RCON TCP listener, HTTP+SSE console, A2S player tracking, banlist + allowlist enforcement, scheduled commands, lifecycle control, auto-restart, audit log, Discord notifications, web dashboard. Windows + Linux.</Description>
+    <Description>Cross-platform process agent for the s&amp;box dedicated server. Source RCON TCP listener, HTTP+SSE console, A2S player tracking, banlist + whitelist enforcement, scheduled commands, lifecycle control, auto-restart, audit log, Discord notifications, web dashboard. Windows + Linux.</Description>
     <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
   </PropertyGroup>
 

@@ -403,7 +403,7 @@ public class PersistenceTests
         var d = Deps(s, "--allowlist", s.File("allow.json"));
         using var allow = new Allowlist(d.Cfg, d.Srv, d.Buf, d.Audit);
         Assert.False(allow.Enforced);
-        Assert.Contains(d.Buf.Tail(50), e => e.Line.Contains("open to everyone"));
+        Assert.Contains(d.Buf.Tail(50), e => e.Line.Contains("the whitelist is EMPTY, so the server is open to everyone"));
         Assert.Single(Directory.GetFiles(s.Dir, "allow.json.unreadable-*"));
     }
 

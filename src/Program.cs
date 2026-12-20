@@ -101,7 +101,7 @@ int RunAgent(ManualResetEventSlim done)
     using var discord = new DiscordWebhook(config.DiscordWebhookUrl, msg => buffer.Append("system", msg));
     using var banlist = new Banlist(config, server, buffer, audit, discord);
     using var allowlist = new Allowlist(config, server, buffer, audit);
-    // A joiner the allowlist kicks is not also kicked for a full server.
+    // A joiner the whitelist kicks is not also kicked for a full server.
     banlist.RefusedElsewhere = id => allowlist.Enforced && !allowlist.IsAllowed(id);
     using var scheduler = new Scheduler(config, server, buffer, audit);
     using var a2s = new A2SQuery(config, buffer);
@@ -184,7 +184,7 @@ int RunAgent(ManualResetEventSlim done)
     if (audit.Enabled && audit.Problem is null) Status($"audit log: {audit.Path}");
     if (discord.Enabled) Status("Discord alerts: on");
     if (banlist.Persisted) Status($"banlist persisted to {config.BanlistPath} (connect-regex: {(banlist.ConnectRegexConfigured ? "set" : "unset")})");
-    if (allowlist.Persisted) Status($"allowlist persisted to {config.AllowlistPath} (entries: {allowlist.Count}, enforced: {(allowlist.Enforced ? "yes" : "no")})");
+    if (allowlist.Persisted) Status($"whitelist persisted to {config.AllowlistPath} (entries: {allowlist.Count}, enforced: {(allowlist.Enforced ? "yes" : "no")})");
     if (scheduler.Persisted) Status($"scheduler persisted to {config.SchedulerPath}");
     if (a2s.Enabled) Status($"Server query (A2S): every {config.QueryPollSeconds}s on UDP port {config.QueryPort}");
     if (logs.Enabled) Status($"logs browser exposing {logs.Root}");

@@ -151,8 +151,9 @@ public sealed class CliConfig
         string allowlistPath = Get("allowlist", "");
         string schedulerPath = Get("scheduler", "");
         string kickCommandTemplate = Get("kick-command", "kick {steamid}");
-        // A player limit the server does not keep itself: a dedicated s&box server ignores +maxplayers (its
-        // session takes the game package's own MaxPlayers, 32 when the package sets none). 0 = no limit.
+        // A player limit for servers that do not keep one themselves: s&box builds before 26.12.15 ignore
+        // +maxplayers (their session takes the game package's own MaxPlayers, 32 when the package sets
+        // none). 0 = no limit.
         int maxPlayers = Math.Clamp(GetInt("max-players", 0), 0, 10000);
         // s&box server output shapes (engine source, NetworkSystem.Handshake.cs and
         // NetworkSystem.Connections.cs, checked against build 26.10.02):
@@ -260,7 +261,7 @@ public sealed class CliConfig
             if (!seen.Contains(key))
                 config.Warnings.Add($"Ignored the setting \"{key}\" because SboxServerConsole doesn't know it. Check the spelling: settings look like rcon-password.");
         }
-        CheckRegex(config.Warnings, "connect-regex", connectLineRegex, "the player roster, bans and the allowlist will not see joins");
+        CheckRegex(config.Warnings, "connect-regex", connectLineRegex, "the player roster, bans and the whitelist will not see joins");
         CheckRegex(config.Warnings, "disconnect-regex", disconnectLineRegex, "the player roster will not see players leave");
         CheckRegex(config.Warnings, "suppress-regex", suppressLineRegex, "no output lines will be suppressed");
         if (string.IsNullOrEmpty(rconPassword))
@@ -331,8 +332,8 @@ public sealed class CliConfig
               --audit-log <path>        JSONL audit; rotated at 10MB, 10 generations
               --discord-webhook <url>   Discord-compatible webhook for lifecycle notifications
               --banlist <path>          JSON banlist; auto-kicks banned steamids on connect
-              --allowlist <path>        JSON allowlist; when non-empty, kicks any steamid NOT on the list
-                                        on connect. Empty allowlist disables enforcement (open server).
+              --allowlist <path>        JSON whitelist; when non-empty, kicks any steamid NOT on the list
+                                        on connect. Empty whitelist disables enforcement (open server).
               --kick-command <tpl>      template for kick command, {steamid} placeholder (default "kick {steamid}")
               --max-players <n>         when n players are already on, kick a joiner with the reason
                                         "Server is full." (default 0 = no limit)

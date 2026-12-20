@@ -84,7 +84,7 @@ public class HttpApiTests
         Assert.False(v.GetProperty("child_alive").GetBoolean());
     }
 
-    // A dedicated s&box server ignores +maxplayers and A2S reports the game's own figure, so
+    // s&box builds before 26.12.15 ignore +maxplayers and A2S reports the game's own figure, so
     // /status carries the agent's limit separately; the dashboard shows it when it is set.
     [Fact]
     public async Task StatusCarriesTheAgentsPlayerLimit()

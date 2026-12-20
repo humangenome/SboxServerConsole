@@ -3,8 +3,10 @@ using System.Text.Json.Serialization;
 
 namespace SboxServerConsole;
 
-// Symmetric inverse of Banlist: when the allowlist is non-empty, any connecting
-// steamid NOT on the list is kicked. An empty allowlist disables enforcement
+// The whitelist. People read that word everywhere; the setting (--allowlist), the API
+// path (/allows) and the audit values keep the name scripts already use.
+// Symmetric inverse of Banlist: when the whitelist is non-empty, any connecting
+// steamid NOT on the list is kicked. An empty whitelist disables enforcement
 // entirely (open server, banlist still applies). Persistence and the connect
 // hook reuse the same patterns Banlist uses.
 public sealed class Allowlist : IDisposable
@@ -32,7 +34,7 @@ public sealed class Allowlist : IDisposable
         _buffer = buffer;
         _audit = audit;
         _parser = new PlayerLineParser(cfg);
-        _store = new SteamIdListFile<Entry>(cfg.AllowlistPath, "allow", "allowlist", buffer,
+        _store = new SteamIdListFile<Entry>(cfg.AllowlistPath, "allow", "whitelist", buffer,
             el => new Entry
             {
                 SteamId = SteamIdListFile<Entry>.Str(el, "steamid"),
@@ -41,9 +43,9 @@ public sealed class Allowlist : IDisposable
                 AddedBy = SteamIdListFile<Entry>.Str(el, "added_by"),
             },
             e => e.SteamId, e => e.AddedAt);
-        // An unreadable file is kept. An allowlist that silently became empty would also
+        // An unreadable file is kept. A whitelist that silently became empty would also
         // open a private server to everyone, so the warning says that plainly.
-        _store.Load((path, kept, ex) => $"warn: allowlist {path} could not be read ({ex.Message}); the allowlist is EMPTY, so the server is open to everyone" +
+        _store.Load((path, kept, ex) => $"warn: whitelist {path} could not be read ({ex.Message}); the whitelist is EMPTY, so the server is open to everyone" +
             (kept is null ? ", and changes are NOT saved so the file is left as it is" : $"; the unreadable file was kept as {kept}"));
         _buffer.OnAppend += OnLine;
     }

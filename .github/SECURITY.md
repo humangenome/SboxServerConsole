@@ -27,7 +27,7 @@ In scope:
 - Path traversal or arbitrary file read through `GET /logs/<name>`
 - Command injection through RCON input, `POST /execute`, `POST /chat`, or a scheduled command
 - Privilege escalation out of the supervised child process into the agent or the host
-- Banlist or allowlist enforcement that can be bypassed by a connecting client
+- Banlist or whitelist enforcement that can be bypassed by a connecting client
 
 Out of scope:
 - Hardware-host vulnerabilities (those belong to your hosting provider)

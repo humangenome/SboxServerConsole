@@ -171,12 +171,12 @@ the configured `--connect-regex` and `--disconnect-regex`. It is empty until a
 connect line matches, and it empties whenever the server process exits. If A2S
 reports players for three minutes while no join line has ever matched, the agent
 writes one warning to the console: the connect regex is not seeing this build's
-output, so the roster, bans and the allowlist cannot see joins either.
+output, so the roster, bans and the whitelist cannot see joins either.
 
 With `--max-players N`, a player who joins while N players are already in this
 roster is kicked with the reason `Server is full.` (the `--kick-command` with that
 reason added). s&box 26.12.15 and later also turn away joiners past `+maxplayers`
-themselves; older builds ignore it. A banned joiner, or one the allowlist refuses,
+themselves; older builds ignore it. A banned joiner, or one the whitelist refuses,
 gets only that kick.
 
 The server's output is untrusted input: chat and display names land on it too. With
@@ -214,7 +214,7 @@ ever match it. A file that cannot be read at startup is kept as
 `<name>.unreadable-<timestamp>` and the agent starts with an empty list, so the
 next save never overwrites it.
 
-### Allows (allowlist / whitelist)
+### Whitelist (`/allows`)
 
 ```
 GET    /allows                     {"enforced":bool,"allow":[...]}

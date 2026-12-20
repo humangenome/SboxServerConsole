@@ -204,7 +204,7 @@ public class EnforcementTests : IDisposable
         Assert.Empty(AuditOf("allow_kick"));
     }
 
-    // --max-players: a dedicated s&box server ignores +maxplayers, so the agent keeps the limit. A joiner who
+    // --max-players: s&box builds before 26.12.15 ignore +maxplayers, so the agent keeps the limit. A joiner who
     // arrives when that many players are already on is kicked with the reason "Server is full.".
     const string Carol = "76561198000000003";
 

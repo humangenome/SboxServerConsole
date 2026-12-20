@@ -8,8 +8,8 @@ namespace SboxServerConsole;
 // When a join line matches, the SteamID is checked; a banned player is kicked
 // with the configured kick template. Leave lines keep the roster fresh.
 // With --max-players, a joiner who arrives when that many players are already on
-// is kicked with the reason "Server is full." (a dedicated s&box server keeps no
-// limit of its own: it ignores +maxplayers).
+// is kicked with the reason "Server is full." (s&box builds before 26.12.15 keep no
+// limit of their own: they ignore +maxplayers).
 public sealed class Banlist : IDisposable
 {
     public sealed class Ban
@@ -59,7 +59,7 @@ public sealed class Banlist : IDisposable
     internal event Action<Player>? OnPlayerJoin;
     internal event Action<string>? OnPlayerLeave;
 
-    // A joiner another hook already kicks (the allowlist); the player limit leaves them to it.
+    // A joiner another hook already kicks (the whitelist); the player limit leaves them to it.
     internal Func<string, bool>? RefusedElsewhere { get; set; }
 
     public Banlist(CliConfig cfg, ServerProcess server, MessageBuffer buffer, AuditLog audit, DiscordWebhook discord)
@@ -211,7 +211,7 @@ public sealed class Banlist : IDisposable
 
     // Called with each A2S answer. If the server reports players for a while but no
     // join line has ever matched, the connect regex is not seeing this build's
-    // output, and the roster, bans and the allowlist are blind. Say so once.
+    // output, and the roster, bans and the whitelist are blind. Say so once.
     public void ObserveA2SPlayers(int players)
     {
         string? warning = null;

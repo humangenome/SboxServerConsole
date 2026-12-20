@@ -305,8 +305,8 @@ public sealed class HttpApi : IDisposable
         long preSeq = _buffer.LastSeq;
         bool ok = _server.TrySendCommand(cmd);
         Interlocked.Increment(ref _executeTotal);
-        // `say` comes from the running game, not the engine, and many games have none
-        // (the stock facepunch.sandbox answers "Unknown Command 'say'"). Watch the
+        // s&box builds before 26.11.24 have no `say` unless the running game adds one
+        // (they answer "Unknown Command 'say'"). Watch the
         // reply briefly so a broadcast nobody received is not reported as sent.
         bool unknown = false;
         if (ok)
@@ -329,7 +329,7 @@ public sealed class HttpApi : IDisposable
         if (!ok) { Write(ctx, 503, "application/json", "{\"error\":\"The server isn't running.\"}"); return; }
         if (unknown)
         {
-            Write(ctx, 422, "application/json", "{\"error\":\"the running game has no say command, so chat broadcast is not available on it\"}");
+            Write(ctx, 422, "application/json", "{\"error\":\"This server has no say command, so it can't send chat messages. s&box 26.11.24 and later have one.\"}");
             return;
         }
         _buffer.Append("chat", $"Server: {text}");
@@ -489,8 +489,8 @@ public sealed class HttpApi : IDisposable
         sb.Append(",\"query_port\":").Append(_cfg.QueryPort);
         sb.Append(",\"execute_total\":").Append(executeTotal);
         sb.Append(",\"stream_clients_active\":").Append(streamClientsActive);
-        // The agent's own player limit (--max-players; 0 = none). A dedicated s&box server
-        // ignores +maxplayers, so server.max_players (from A2S) is the game's figure, not this one.
+        // The agent's own player limit (--max-players; 0 = none). server.max_players (from A2S) is
+        // the server's figure: its +maxplayers since s&box 26.12.15, the game's own before that.
         sb.Append(",\"player_limit\":").Append(_cfg.MaxPlayers);
         sb.Append(",\"server\":");
         if (info is null) sb.Append("null");
