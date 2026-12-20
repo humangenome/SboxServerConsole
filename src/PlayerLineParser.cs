@@ -21,6 +21,13 @@ namespace SboxServerConsole;
 // (that can only kick the SteamID it names), but it must not enter the roster or
 // take a slot. An untrusted leave is ignored, so chat cannot take a player off the
 // roster either.
+//
+// Since s&box 26.12.17 a leave line can go on after "disconnected", with the reason:
+//   "<name> [<id>] disconnected: <reason>"
+//   "<name> [<id>] disconnected while joining: <reason>. They got to <step>"
+// That is also what chat looks like when the sender's name is "<name> [<id>] disconnected".
+// So such a line only counts when the name before the SteamID is the one that SteamID
+// joined with, and when no joiner has a name that reads like the line itself.
 public sealed class PlayerLineParser
 {
     public enum Kind { None, Join, Leave }
@@ -34,7 +41,21 @@ public sealed class PlayerLineParser
     // right after it, so the next line is the rest of the same log line.
     static readonly Regex BareTimePrefix = new(@"^\d{1,2}:\d{2}:\d{2}(?:\s+\S+)?$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
+    // A leave line that goes on after "disconnected". Read left to right: the line starts with the
+    // player's own name and SteamID, and the reason after them is text the player can choose.
+    static readonly Regex LeaveWithReason = new(@"\[(?<steamid>[0-9]{17})\] disconnected(?=:(?: |$)| while joining[:.] )", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    // "[<id>] disconnected" inside a joiner's name.
+    static readonly Regex HoldsALeave = new(@"\[[0-9]{17}\]\s+disconnected", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    // Classify runs on the thread that reads the server's output, Reset on the one that sees it exit.
+    readonly object _lock = new();
     bool _afterBarePrefix;
+
+    // The name each SteamID joined with, and every joiner's name that holds a leave.
+    readonly Dictionary<string, string> _names = new(StringComparer.Ordinal);
+    readonly HashSet<string> _namesHoldingALeave = new(StringComparer.Ordinal);
+    const int MaxNamesHoldingALeave = 256;
 
     // SteamID64: the only form the default connect regex can capture. A person's account is exactly 17 ASCII digits from
     // 76561197960265729 (account 1) to 76561202255233023 (account 4,294,967,295), so the newer IDs that start 7656120 pass.
@@ -74,6 +95,21 @@ public sealed class PlayerLineParser
     // Feed every stdout line in order: a line split after its time prefix is read across two calls.
     public Result Classify(string line)
     {
+        lock (_lock) return ClassifyLocked(line);
+    }
+
+    // The server exited: nobody is connected any more.
+    public void Reset()
+    {
+        lock (_lock)
+        {
+            _names.Clear();
+            _namesHoldingALeave.Clear();
+        }
+    }
+
+    Result ClassifyLocked(string line)
+    {
         bool continued = _afterBarePrefix;
         _afterBarePrefix = BareTimePrefix.IsMatch(line.Trim());
         Match? join = _connect?.Match(line);
@@ -89,29 +125,63 @@ public sealed class PlayerLineParser
         {
             string name = join!.Groups["name"].Success ? join.Groups["name"].Value.Trim() : "";
             string steamId = join.Groups["steamid"].Value;
-            if (!UsesDefaultConnectRegex) return new Result(Kind.Join, steamId, name);
+            if (!UsesDefaultConnectRegex)
+            {
+                _names[steamId] = name;
+                return new Result(Kind.Join, steamId, name);
+            }
             // The "[" before the SteamID.
             var origin = ReadOrigin(line[..Math.Max(0, join.Groups["steamid"].Index - 1)]);
             bool trusted = !origin.Echo && !origin.Chat && (origin.HasPrefix || continued) && EndsTheLine(line, join);
             if (trusted && !origin.HasPrefix && origin.Text.Length > 0) name = origin.Text;
+            if (trusted) _names[steamId] = name;
+            // Untrusted too: a name holding "[<id>] disconnected: x" looks like chat in its own join line. Real chat
+            // has its ": " before the words, and can't be mistaken for a leave later.
+            var held = HoldsALeave.Match(origin.Text);
+            if (held.Success && !origin.Text[..held.Index].Contains(": ", StringComparison.Ordinal) && _namesHoldingALeave.Count < MaxNamesHoldingALeave)
+                _namesHoldingALeave.Add(origin.Text);
             return new Result(Kind.Join, steamId, name, trusted);
         }
         if (l)
         {
-            if (_checkLeaveOrigin)
-            {
-                var origin = ReadOrigin(line[..leave!.Index]);
-                if (origin.Echo || origin.Chat) return new Result(Kind.None, "", "");
-                // "[id] disconnected" in the middle of a line is a name, as in "<name>: hello".
-                if (leave.Value.StartsWith('[') && !EndsTheLine(line, leave)) return new Result(Kind.None, "", "");
-            }
-            return new Result(Kind.Leave, leave!.Groups["steamid"].Value, "");
+            if (!_checkLeaveOrigin) return Left(leave!.Groups["steamid"].Value);
+            var origin = ReadOrigin(line[..leave!.Index]);
+            // "[id] disconnected" in the middle of a line is a name, as in "<name>: hello", or a leave with a reason.
+            if (!origin.Echo && !origin.Chat && (!leave.Value.StartsWith('[') || EndsTheLine(line, leave)))
+                return Left(leave.Groups["steamid"].Value);
         }
+        if (_checkLeaveOrigin && ReadLeaveWithReason(line, continued) is { } left) return Left(left);
         return new Result(Kind.None, "", "");
     }
 
-    // The engine's join and leave lines stop right after those words. A name holding the same words is
-    // followed by more text in any other line that prints it, for example "<name>: hello".
+    Result Left(string steamId)
+    {
+        _names.Remove(steamId);
+        return new Result(Kind.Leave, steamId, "");
+    }
+
+    // The SteamID that left, or null when the line is not the engine's own.
+    string? ReadLeaveWithReason(string line, bool continued)
+    {
+        // Every slot taken means somebody is filling it. Then a reason can't be told from chat any more.
+        if (_namesHoldingALeave.Count >= MaxNamesHoldingALeave) return null;
+        var text = line.Trim();
+        var prefix = TimePrefix.Match(text);
+        if (prefix.Success) text = text[prefix.Length..];
+        else if (!continued) return null;
+        foreach (Match m in LeaveWithReason.Matches(text))
+        {
+            if (!_names.TryGetValue(m.Groups["steamid"].Value, out var name) || text[..m.Index].TrimEnd() != name) continue;
+            // "Joe [id] disconnected: hello" is chat when somebody joined as "Joe [id] disconnected".
+            int end = m.Index + m.Length;
+            if (_namesHoldingALeave.Any(n => n.Length >= end && text.StartsWith(n, StringComparison.Ordinal))) continue;
+            return m.Groups["steamid"].Value;
+        }
+        return null;
+    }
+
+    // The engine's join line stops right after those words, and so did its leave line until 26.12.17. A name holding
+    // the same words is followed by more text in any other line that prints it, for example "<name>: hello".
     static bool EndsTheLine(string line, Match m) => m.Index + m.Length >= line.TrimEnd().Length;
 
     readonly record struct Origin(bool HasPrefix, bool Echo, bool Chat, string Text);

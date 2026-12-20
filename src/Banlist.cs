@@ -149,6 +149,7 @@ public sealed class Banlist : IDisposable
     // The child exited: nobody is connected any more.
     public void ClearRoster()
     {
+        _parser.Reset();
         lock (_lock)
         {
             _online.Clear();

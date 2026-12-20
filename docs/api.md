@@ -181,7 +181,9 @@ one the allowlist refuses, gets only that kick.
 The server's output is untrusted input: chat and display names land on it too. With
 the default regexes, only the engine's own lines change the roster: the time prefix,
 nothing shaped like chat (`name: message`) or a typed command before the SteamID, and
-nothing after `is connecting` or `disconnected`. A player with `: ` in their name is
+nothing after `is connecting` or `disconnected`. Since s&box 26.12.17 a leave line can go
+on with a reason (`disconnected: <reason>`). It counts only when the name before the
+SteamID is the one that player joined with. A player with `: ` in their name is
 therefore not listed or counted. A join line that fails this check can still kick a
 banned SteamID, and nothing else.
 

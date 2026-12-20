@@ -155,6 +155,8 @@ public sealed class CliConfig
         // NetworkSystem.Connections.cs, checked against build 26.10.02):
         //   "01:20:36 Generic  Joe Bloggs [76561198966650247] is connecting"  - connect
         //   "01:21:25 Generic  Joe Bloggs [76561198966650247] disconnected"   - disconnect
+        //   "... disconnected: <reason>", "... disconnected while joining: <reason>. They got to <step>"
+        //                                                                     - disconnect since 26.12.17
         //   "SteamIdSocket - steamid:N: Disconnection (N)"                    - disconnect, older builds
         // The connect regex takes the whole name after the "HH:MM:SS Category  "
         // prefix, and falls back to the last word when the prefix is missing. Lines

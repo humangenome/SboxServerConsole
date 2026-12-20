@@ -183,6 +183,133 @@ public class PlayerLineTests : IDisposable
         Assert.Equal(Real, r.SteamId);
     }
 
+    // ---- leave lines that go on after "disconnected" (s&box 26.12.17, NetworkSystem.Connections.cs) ----
+
+    void Join(string name, string id)
+        => Assert.Equal(PlayerLineParser.Kind.Join, _p.Classify($"01:20:36 Generic  {name} [{id}] is connecting").Kind);
+
+    [Theory]
+    [InlineData("disconnected: Connection dropped")]
+    [InlineData("disconnected: closed by us, Kicked from server. Server is full.")]
+    [InlineData("disconnected: ")]
+    [InlineData("disconnected while joining: Timed out attempting to connect. They got to Welcomed in 12.3s")]
+    [InlineData("disconnected while joining. They got to Connected in 0.4s")]
+    [InlineData("disconnected")]
+    public void ALeaveWithAReasonIsALeave(string words)
+    {
+        Join("Joe The Builder", Real);
+        var r = _p.Classify($"01:25:00 Generic  Joe The Builder [{Real}] {words}");
+        Assert.Equal(PlayerLineParser.Kind.Leave, r.Kind);
+        Assert.Equal(Real, r.SteamId);
+    }
+
+    [Fact]
+    public void ALeaveWithAReasonSplitAfterItsPrefixIsALeave()
+    {
+        Join("Joe", Real);
+        _p.Classify("01:25:00 Generic");
+        Assert.Equal(PlayerLineParser.Kind.Leave, _p.Classify($" Joe [{Real}] disconnected: Connection dropped").Kind);
+    }
+
+    // What somebody else can make the server print: their message, and their name.
+    [Theory]
+    [InlineData("01:25:00 Generic  Eve: Joe [76561198000000001] disconnected: bye")]
+    [InlineData("01:25:00 Generic  Eve: [76561198000000001] disconnected while joining: bye. They got to x")]
+    [InlineData("01:25:00 Generic  Eve: 01:25:00 Generic  Joe [76561198000000001] disconnected: bye")]
+    [InlineData("01:25:00 Generic  [76561198000000001] disconnected: hello")]      // the longest Steam name that fits
+    [InlineData("01:25:00 Generic  Jo [76561198000000001] disconnected: hello")]   // a name Joe didn't join with
+    [InlineData("01:25:00 Generic  Joe [76561198000000001] disconnected from life: hello")]
+    [InlineData("> Joe [76561198000000001] disconnected: hello")]
+    [InlineData("Joe [76561198000000001] disconnected: hello")]                    // no prefix: not the engine's line
+    public void ALineThatOnlyLooksLikeALeaveWithAReasonIsIgnored(string line)
+    {
+        Join("Joe", Real);
+        Assert.Equal(PlayerLineParser.Kind.None, _p.Classify(line).Kind);
+    }
+
+    // A changed game client can send a longer name than Steam allows: the victim's whole leave line.
+    [Theory]
+    [InlineData("Joe [76561198000000001] disconnected")]
+    [InlineData("Joe  [76561198000000001] disconnected")]
+    [InlineData("Joe [76561198000000001] disconnected: x")]
+    [InlineData("Joe [76561198000000001] disconnected while joining: x")]
+    public void ANameThatIsSomebodyElsesLeaveLineTakesNobodyOff(string name)
+    {
+        Join("Joe", Real);
+        Join(name, Victim);
+        Assert.Equal(PlayerLineParser.Kind.None, _p.Classify($"01:25:00 Generic  {name}: hello").Kind);
+        var own = _p.Classify($"01:26:00 Generic  {name} [{Victim}] disconnected: Connection dropped");
+        Assert.NotEqual(Real, own.SteamId);
+    }
+
+    // The reason is the leaving player's text too.
+    [Fact]
+    public void AReasonCannotTakeSomebodyElseOff()
+    {
+        Join("Joe", Real);
+        Join("Eve", Victim);
+        var r = _p.Classify($"01:25:00 Generic  Eve [{Victim}] disconnected: x [{Real}] disconnected");
+        Assert.Equal(PlayerLineParser.Kind.Leave, r.Kind);
+        Assert.Equal(Victim, r.SteamId);
+    }
+
+    [Fact]
+    public void ANameHoldingALeaveStillLeavesAsThemselvesWithAReason()
+    {
+        Join($"a [{Victim}] disconnected", Real);
+        var r = _p.Classify($"01:25:00 Generic  a [{Victim}] disconnected [{Real}] disconnected: Connection dropped");
+        Assert.Equal(PlayerLineParser.Kind.Leave, r.Kind);
+        Assert.Equal(Real, r.SteamId);
+    }
+
+    // The list of such names has a limit. Once it is full, a reason proves nothing and only the bare line counts.
+    [Fact]
+    public void WithTooManyCraftedNamesOnlyTheBareLeaveLineCounts()
+    {
+        Join("Joe", Real);
+        for (int i = 0; i < 300; i++) Join($"Joe [{Real}] disconnected: {i}", Victim);
+        Assert.Equal(PlayerLineParser.Kind.None, _p.Classify($"01:25:00 Generic  Joe [{Real}] disconnected: 299: hello").Kind);
+        Assert.Equal(PlayerLineParser.Kind.None, _p.Classify($"01:25:00 Generic  Joe [{Real}] disconnected: Connection dropped").Kind);
+        Assert.Equal(PlayerLineParser.Kind.Leave, _p.Classify($"01:25:00 Generic  Joe [{Real}] disconnected").Kind);
+    }
+
+    [Fact]
+    public void AfterTheServerExitsOldNamesCountForNothing()
+    {
+        Join("Joe", Real);
+        _p.Reset();
+        Assert.Equal(PlayerLineParser.Kind.None, _p.Classify($"01:25:00 Generic  Joe [{Real}] disconnected: bye").Kind);
+    }
+
+    [Fact]
+    public void APlayerWhoLeftWithAReasonIsOffTheRosterAndTheirSlotIsFree()
+    {
+        var cfg = Configs.Parse(_s.Dir, "--max-players", "1", "--audit-log", _s.File("audit.jsonl"));
+        using var buf = new MessageBuffer(100);
+        using var srv = new ServerProcess(cfg, buf);
+        using var audit = new AuditLog(cfg.AuditLogPath);
+        using var discord = new DiscordWebhook("");
+        using var bans = new Banlist(cfg, srv, buf, audit, discord);
+        int leaves = 0;
+        bans.OnPlayerLeave += _ => leaves++;
+
+        foreach (var words in new[] { "disconnected: Connection dropped", "disconnected while joining: Timed out. They got to Welcomed in 12.3s" })
+        {
+            buf.Append("stdout", $"01:20:36 Generic  Joe [{Real}] is connecting");
+            Assert.Single(bans.Online());
+            buf.Append("stdout", $"01:21:00 Generic  Joe [{Real}] {words}");
+            Assert.Empty(bans.Online());
+        }
+        Assert.Equal(2, leaves);
+        buf.Append("stdout", $"01:22:00 Generic  Sam [{Victim}] is connecting");
+        // Nothing else is recorded here, so a refused Sam would be the file's first line.
+        Assert.False(File.Exists(cfg.AuditLogPath), "Sam was refused: the slot was still taken");
+
+        // Chat that imitates the line leaves them on.
+        buf.Append("stdout", $"01:23:00 Generic  Eve: Sam [{Victim}] disconnected: bye");
+        Assert.Equal(Victim, Assert.Single(bans.Online()).SteamId);
+    }
+
     [Fact]
     public void KickNoticesAreNeitherJoinNorLeave()
     {
