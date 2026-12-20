@@ -2,6 +2,7 @@ name: Release
 
 # Triggered by pushing a version tag (v1.0.1, v1.1.0, etc.).
 # Commits to main alone do not build a release; only tagged versions do.
+# It never publishes: it fills a draft release made by hand before the tag.
 
 on:
   push:
@@ -9,7 +10,7 @@ on:
       - "v*.*.*"
   workflow_dispatch:
 
-# Read-only by default; only the publish job, which creates this repo's release, may write contents.
+# Read-only by default; only the publish job, which fills this repo's draft release, may write contents.
 permissions:
   contents: read
 
@@ -124,6 +125,10 @@ jobs:
       - name: The Windows exe is not marked CET-compatible
         run: python3 scripts/check-cet-compat.py publish/win-x64/SboxServerConsole.exe "SboxServerConsole-win-x64.zip!SboxServerConsole.exe"
 
+      # The scan artifact-scan.yml runs on a published release, here before anything is uploaded.
+      - name: The archives hold nothing that must not be published
+        run: python3 scripts/verify-published-artifacts.py SboxServerConsole-win-x64.zip SboxServerConsole-linux-x64.tar.gz
+
       - name: Checksums
         run: |
           set -euo pipefail
@@ -220,67 +225,65 @@ jobs:
           name: SboxServerConsole
           path: .
 
-      - name: Extract release notes from CHANGELOG
+      - name: Release notes from CHANGELOG
         shell: bash
+        run: tools/ci/release-notes.sh "${TAG}" > release_notes.md
+
+      # The release page is made by hand as a draft before the tag is pushed, with the text
+      # tools/ci/release-notes.sh prints. This step only fills that draft: it refuses unless the
+      # tag has exactly one release, a draft with this text and no files but this run's. It never
+      # creates or publishes one. A person publishes it, and that starts artifact-scan.yml.
+      - name: Fill the hand-made draft release
+        shell: bash
+        env:
+          # The workflow's own token, for this repo only (this job has contents: write).
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          tag="${TAG#v}"
-          awk -v t="$tag" '
-            /^## \[/ {
-              if (capture) exit
-              if ($0 ~ "^## \\[" t "\\]") { capture = 1; next }
-            }
-            capture { print }
-          ' CHANGELOG.md > release_section.md
-
-          if [ ! -s release_section.md ]; then
-            echo "No CHANGELOG section found for v$tag" >&2
-            exit 1
-          fi
-
-          utm_tag="${tag//./_}"
-          {
-            echo "## What's in this release"
-            echo
-            cat release_section.md
-            echo
-            echo "## Download"
-            echo
-            echo "- Windows (x64): \`SboxServerConsole.exe\` (single file) or \`SboxServerConsole-win-x64.zip\` (the program, scripts and examples)"
-            echo "- Linux (x64): \`SboxServerConsole-linux-x64.tar.gz\` (the program, examples and a systemd unit)"
-            echo "- \`SHA256SUMS\` lists the SHA-256 of every file above."
-            echo
-            echo "## Install or update"
-            echo
-            echo "Put the program next to your s&box dedicated server and start it as the [README](https://github.com/HumanGenome/SboxServerConsole#install) shows. Replacing the program keeps your bans, whitelist, scheduled jobs and audit log, because they live in the files your config names."
-            echo
-            echo "Hosting: [SurvivalServers.com](https://www.survivalservers.com/services/game_servers/sbox/?utm_source=github&utm_medium=release&utm_campaign=sbox_console_v$utm_tag) runs SboxServerConsole for you."
-          } > release_notes.md
-
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
-        with:
-          # The release is created in this repo, so the workflow's own token is enough
-          # (this job has permissions: contents: write). No account token on this step
-          # (Security 2026-11-25), so the release page names github-actions[bot] as author.
-          token: ${{ secrets.GITHUB_TOKEN }}
-          files: |
+          files=(
             publish/win-x64/SboxServerConsole.exe
             publish/linux-x64/SboxServerConsole
             SboxServerConsole-win-x64.zip
             SboxServerConsole-linux-x64.tar.gz
             SHA256SUMS
-          body_path: release_notes.md
-
-  # Last job: scan the release this run just published. It is created with the
-  # workflow's own token, which starts no other workflow, so the release-event
-  # scan would not run for it; the daily scan in artifact-scan.yml stays as well
-  # (Security 2026-11-25). Read-only and given no secrets.
-  scan:
-    name: Scan the published release
-    needs: [publish]
-    permissions:
-      contents: read
-    uses: ./.github/workflows/artifact-scan.yml
-    with:
-      tag: ${{ github.ref_name }}
+          )
+          for f in "${files[@]}"; do
+            if [ ! -s "$f" ]; then
+              echo "::error::this run did not build $f"
+              exit 1
+            fi
+          done
+          rels="$(gh api "repos/${REPO}/releases?per_page=100" --paginate \
+            | jq -s --arg t "${TAG}" 'add // [] | map(select(.tag_name == $t))')"
+          n="$(jq 'length' <<<"${rels}")"
+          if [ "${n}" -ne 1 ]; then
+            echo "::error::expected exactly one release for ${TAG} (a draft made by hand first), found ${n}; nothing was uploaded"
+            exit 1
+          fi
+          if [ "$(jq -r '.[0].draft' <<<"${rels}")" != "true" ]; then
+            echo "::error::the release for ${TAG} is already published; this workflow only fills a hand-made draft"
+            exit 1
+          fi
+          jq -r '.[0].body // ""' <<<"${rels}" > draft_body.md
+          same="$(jq -n --rawfile a draft_body.md --rawfile b release_notes.md \
+            'def plain: ltrimstr("\ufeff") | gsub("\r"; "") | sub("\\s+$"; ""); ($a | plain) == ($b | plain)')"
+          if [ "${same}" != "true" ]; then
+            echo "::error::the draft's text differs from what tools/ci/release-notes.sh prints; fix the draft by hand, nothing was uploaded"
+            exit 1
+          fi
+          names="$(for f in "${files[@]}"; do basename "$f"; done | sort)"
+          others="$(jq -r '.[0].assets[].name' <<<"${rels}" | sort | comm -23 - <(printf '%s\n' "${names}"))"
+          if [ -n "${others}" ]; then
+            echo "::error::the draft already holds files this run does not build: ${others}"
+            exit 1
+          fi
+          id="$(jq -r '.[0].id' <<<"${rels}")"
+          gh release upload "${TAG}" -R "${REPO}" --clobber "${files[@]}"
+          after="$(gh api "repos/${REPO}/releases/${id}")"
+          if [ "$(jq -r '.draft' <<<"${after}")" != "true" ]; then
+            echo "::error::release ${id} is no longer a draft after the upload"
+            exit 1
+          fi
+          jq -r '.assets[] | "\(.name) \(.size)"' <<<"${after}"
+          echo "Draft ${TAG} (release ${id}) holds this run's files."

@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Changed
 
-- **The dashboard and HTTP API answer only on `127.0.0.1` unless you set the new `http-bind`.** `bind` is now for RCON only. If you set `bind` to `0.0.0.0` to open the dashboard from another computer, that stops working with this update: use an SSH tunnel, or set `http-bind` as well. [Ports and security](README.md#ports-and-security) explains both. When `bind` opens RCON to other computers and `http-bind` isn't set, the console says so at start.
+- **The dashboard and HTTP API answer only on `127.0.0.1` unless you set the new `http-bind`.** `bind` is now for RCON only. If you set `bind` to `0.0.0.0` to open the dashboard from another computer, that stops working with this update: use an SSH tunnel, or set `http-bind` as well. [Ports and security](https://github.com/HumanGenome/SboxServerConsole#ports-and-security) explains both. When `bind` opens RCON to other computers and `http-bind` isn't set, the console says so at start.
 - **On Linux, opening the dashboard to other computers now gets a warning at start.** Keep it on `127.0.0.1` there and use an SSH tunnel. The README used to suggest `0.0.0.0` behind a reverse proxy, which isn't safe on Linux. It now links [Microsoft's page](https://learn.microsoft.com/en-us/dotnet/api/system.net.httplistener#remarks) on the web server .NET uses there.
 - **The console and the API docs now say whitelist everywhere, like the dashboard.** The `allowlist` setting and the `/allows` path keep their names.
 
