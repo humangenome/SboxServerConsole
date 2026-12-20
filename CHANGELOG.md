@@ -21,6 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 ### Added
 
 - **A warning at start while `rcon-password` is still the one from the example config.**
+- **Both downloads include the API reference**, `docs/api.md`.
 
 ### Security
 

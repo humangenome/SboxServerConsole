@@ -87,20 +87,24 @@ jobs:
           set -euo pipefail
           mkdir -p stage
 
-          # Windows zip: SboxServerConsole.exe + README/LICENSE/third-party notices + service installer scripts
+          # Windows zip: SboxServerConsole.exe + README/LICENSE/third-party notices + the API reference the
+          # README links to + service installer scripts
           # (only the two install scripts: scripts/ also holds the maintainers' release checker)
           cp publish/win-x64/SboxServerConsole.exe stage/
           cp README.md LICENSE THIRD-PARTY-NOTICES.txt stage/
-          mkdir -p stage/scripts
+          mkdir -p stage/docs stage/scripts
+          cp docs/api.md stage/docs/
           cp scripts/install-service.ps1 scripts/uninstall-service.ps1 stage/scripts/
           cp -r examples stage/examples
           (cd stage && zip -r ../SboxServerConsole-win-x64.zip .)
           rm -rf stage/* stage/.[!.]* 2>/dev/null || true
 
-          # Linux tar.gz: SboxServerConsole + README/LICENSE/third-party notices + systemd unit example
+          # Linux tar.gz: SboxServerConsole + README/LICENSE/third-party notices + the API reference + systemd unit example
           cp publish/linux-x64/SboxServerConsole stage/
           chmod +x stage/SboxServerConsole
           cp README.md LICENSE THIRD-PARTY-NOTICES.txt stage/
+          mkdir -p stage/docs
+          cp docs/api.md stage/docs/
           cp -r examples stage/examples
           tar -czf SboxServerConsole-linux-x64.tar.gz -C stage .
 
