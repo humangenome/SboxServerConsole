@@ -34,6 +34,21 @@ function Get-Health { try { Invoke-RestMethod "$base/health" -TimeoutSec 5 } cat
 function Post($path, $body = '{}') {
     Invoke-RestMethod "$base$path" -Method Post -Headers $headers -Body $body -ContentType 'application/json' -TimeoutSec 60
 }
+# GET /health written by hand, so the Host header can claim anything. Returns the status, or 0 when
+# no answer came back.
+function Get-RawStatus([string] $address, [string] $claimed) {
+    $client = [Net.Sockets.TcpClient]::new()
+    try {
+        $client.ReceiveTimeout = 5000
+        $client.Connect($address, $port)
+        $net = $client.GetStream()
+        $request = [Text.Encoding]::ASCII.GetBytes("GET /health HTTP/1.1`r`nHost: ${claimed}`r`nConnection: close`r`n`r`n")
+        $net.Write($request, 0, $request.Length)
+        $first = [IO.StreamReader]::new($net, [Text.Encoding]::ASCII).ReadLine()
+        if ($first -match '^HTTP/1\.[01] ([0-9]{3})') { return [int]$Matches[1] }
+    } catch { } finally { $client.Dispose() }
+    return 0
+}
 function Wait-Until([scriptblock] $cond, [int] $seconds = 30) {
     $deadline = (Get-Date).AddSeconds($seconds)
     while ((Get-Date) -lt $deadline) { if (& $cond) { return $true }; Start-Sleep -Milliseconds 500 }
@@ -77,13 +92,25 @@ try {
     # 'bind' = '+' opens RCON only. HTTP.sys owns the web port, so what counts is whether
     # the agent answers there, not whether something accepts the connection.
     $own = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notlike '127.*' -and $_.AddressState -eq 'Preferred' } | Select-Object -First 1).IPAddress
-    $rconOpen = $false
-    $tcp = [Net.Sockets.TcpClient]::new()
-    try { $tcp.Connect($own, 27020); $rconOpen = $tcp.Connected } catch { } finally { $tcp.Dispose() }
-    Check $rconOpen "bind opens RCON on the computer's own address ($own)"
-    $webStatus = 0
-    try { $webStatus = [int](Invoke-WebRequest "http://${own}:$port/health" -TimeoutSec 5 -UseBasicParsing).StatusCode } catch { }
-    Check ($own -and $webStatus -ne 200) "bind does not open the dashboard and API there (status $webStatus)"
+    Check ([bool]$own) 'this computer has a network address of its own (without one, the checks on it cannot run)'
+    if ($own) {
+        $rconOpen = $false
+        $tcp = [Net.Sockets.TcpClient]::new()
+        try { $tcp.Connect($own, 27020); $rconOpen = $tcp.Connected } catch { } finally { $tcp.Dispose() }
+        Check $rconOpen "bind opens RCON on the computer's own address ($own)"
+        $webStatus = 0
+        try { $webStatus = [int](Invoke-WebRequest "http://${own}:$port/health" -TimeoutSec 5 -UseBasicParsing).StatusCode } catch { }
+        Check ($webStatus -ne 200) "bind does not open the dashboard and API there (status $webStatus)"
+
+        # A caller from outside can claim to be local in the Host header. The first check proves
+        # that a request written this way is answered at all where it should be.
+        $rawStatus = Get-RawStatus '127.0.0.1' "127.0.0.1:$port"
+        Check ($rawStatus -eq 200) "a request written by hand is answered on 127.0.0.1 (status $rawStatus)"
+        foreach ($claimed in "127.0.0.1:$port", "localhost:$port") {
+            $rawStatus = Get-RawStatus $own $claimed
+            Check ($rawStatus -ne 200) "the own address with 'Host: $claimed' does not open them either (status $rawStatus)"
+        }
+    }
 
     $r = Post '/execute?collect=1&wait_ms=2000' '{"cmd":"echo ci-marker-4711"}'
     Check ([bool]($r.output | Where-Object { $_.stream -eq 'stdout' -and $_.line -match 'ci-marker-4711' })) 'a command reaches the child through ConPTY and its output comes back'

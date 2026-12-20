@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using System.Text;
 using System.Text.Json;
 using Xunit;
 
@@ -155,6 +156,20 @@ static class Knock
         string host = address.AddressFamily == AddressFamily.InterNetworkV6 ? $"[{address}]" : address.ToString();
         using var resp = client.GetAsync($"http://{host}:{port}/health").GetAwaiter().GetResult();
         return resp.StatusCode == HttpStatusCode.OK;
+    }
+
+    // The whole answer to one request written by hand, so the Host header can claim anything.
+    public static string RawWeb(IPAddress address, int port, string method, string path, string hostHeader, string password)
+    {
+        using var client = new TcpClient(address.AddressFamily) { ReceiveTimeout = 10000 };
+        client.Connect(address, port);
+        var net = client.GetStream();
+        string body = method == "POST" ? "{\"cmd\":\"status\"}" : "";
+        net.Write(Encoding.ASCII.GetBytes(
+            $"{method} {path} HTTP/1.1\r\nHost: {hostHeader}\r\nX-RCON-Password: {password}\r\n"
+            + $"Content-Length: {body.Length}\r\nConnection: close\r\n\r\n{body}"));
+        using var answer = new StreamReader(net, Encoding.UTF8);
+        return answer.ReadToEnd();
     }
 
     public static bool RconLogsIn(IPAddress address, int port, string password)

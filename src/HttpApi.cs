@@ -107,8 +107,28 @@ public sealed class HttpApi : IDisposable
         }
     }
 
+    // This computer's end of the connection, as the system reports it. Never the Host header:
+    // the caller writes that one.
+    static IPAddress? LocalAddress(HttpListenerContext ctx)
+    {
+        try { return ctx.Request.LocalEndPoint?.Address; }
+        catch (Exception) { return null; }
+    }
+
+    // Says nothing about what runs here.
+    static void Refuse(HttpListenerContext ctx)
+    {
+        ctx.Response.StatusCode = 403;
+        ctx.Response.ContentLength64 = 0;
+        ctx.Response.KeepAlive = false;
+        ctx.Response.Close();
+    }
+
     void Handle(HttpListenerContext ctx)
     {
+        // Before any route: the dashboard, /health and /version ask for no password.
+        if (!ListenAddress.MayAnswer(_cfg.HttpBindAddress, LocalAddress(ctx))) { Refuse(ctx); return; }
+
         string path = ctx.Request.Url?.AbsolutePath ?? "/";
         if (path == "/" || path == "/index.html") { Dashboard(ctx); return; }
         if (path == "/health") { Health(ctx); return; }

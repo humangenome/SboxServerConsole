@@ -42,6 +42,20 @@ public static class ListenAddress
     public static bool IsThisComputerOnly(string address)
         => IPAddress.TryParse(address, out var ip) && IPAddress.IsLoopback(ip);
 
+    // Whether a request that came in on the address `local` may be answered. While http-bind is
+    // this computer only, `local` has to be a loopback address, and one that isn't known is refused.
+    //
+    // On Windows the port belongs to HTTP.sys, which takes connections on every address and sorts
+    // them by the address in the prefix. Microsoft says not to rely on that for security:
+    // https://learn.microsoft.com/en-us/windows/win32/http/urlprefix-strings
+    public static bool MayAnswer(string httpBind, IPAddress? local)
+    {
+        if (!IsThisComputerOnly(httpBind)) return true;
+        if (local is null) return false;
+        // ::ffff:127.0.0.1 is an IPv4 address written as IPv6.
+        return IPAddress.IsLoopback(local.IsIPv4MappedToIPv6 ? local.MapToIPv4() : local);
+    }
+
     // HttpListener writes "every address" as "+" and refuses 0.0.0.0.
     public static string ListenerPrefix(string address, int port)
         => $"http://{(address == EveryAddress ? "+" : address)}:{port}/";

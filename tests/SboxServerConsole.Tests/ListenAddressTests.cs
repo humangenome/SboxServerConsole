@@ -1,4 +1,5 @@
 using System.Net;
+using System.Reflection;
 using System.Text.Json;
 using Xunit;
 
@@ -149,6 +150,71 @@ public class ListenAddressTests : IDisposable
         using var h = ApiHost.Create("--http-bind", one.ToString());
         Assert.True(Knock.WebAnswers(one, h.Config.ListenPort));
         Assert.False(Knock.Accepts(IPAddress.Loopback, h.Config.ListenPort));
+    }
+
+    // ---- requests by the address they came in on ----
+
+    [Theory]
+    // http-bind, this computer's end of the connection, answered or not
+    [InlineData("127.0.0.1", "127.0.0.1", true)]
+    [InlineData("127.0.0.1", "127.0.0.2", true)]          // all of 127.0.0.0/8 is this computer
+    [InlineData("127.0.0.2", "127.0.0.1", true)]
+    [InlineData("127.0.0.1", "::1", true)]
+    [InlineData("127.0.0.1", "::ffff:127.0.0.1", true)]   // IPv4 written as IPv6
+    [InlineData("127.0.0.1", "::ffff:127.0.0.2", true)]
+    [InlineData("127.0.0.1", null, false)]                // not known
+    [InlineData("127.0.0.1", "192.0.2.10", false)]
+    [InlineData("127.0.0.2", "192.0.2.10", false)]
+    [InlineData("127.0.0.1", "10.0.0.5", false)]          // a private network is other computers too
+    [InlineData("127.0.0.1", "169.254.10.20", false)]
+    [InlineData("127.0.0.1", "0.0.0.0", false)]
+    [InlineData("127.0.0.1", "::ffff:192.0.2.10", false)]
+    [InlineData("127.0.0.1", "::127.0.0.1", false)]       // not the mapped form
+    [InlineData("127.0.0.1", "::", false)]
+    [InlineData("127.0.0.1", "2001:db8::10", false)]
+    [InlineData("127.0.0.1", "fe80::1", false)]
+    // opened on purpose: nothing is refused
+    [InlineData("0.0.0.0", "192.0.2.10", true)]
+    [InlineData("0.0.0.0", "127.0.0.1", true)]
+    [InlineData("0.0.0.0", "2001:db8::10", true)]
+    [InlineData("0.0.0.0", null, true)]
+    [InlineData("192.0.2.10", "192.0.2.10", true)]
+    public void OnlyLoopbackIsAnsweredUnlessHttpBindIsOpened(string httpBind, string? local, bool answered)
+        => Assert.Equal(answered, ListenAddress.MayAnswer(httpBind, local is null ? null : IPAddress.Parse(local)));
+
+    // HTTP.sys on Windows takes connections on every address, whatever http-bind says. Here the
+    // listener is opened that wide behind the program's back, and http-bind stays on 127.0.0.1.
+    [Fact]
+    public void AListenerOpenToEveryAddressStillAnswersThisComputerOnly()
+    {
+        using var h = ApiHost.Create();
+        Assert.Equal("127.0.0.1", h.Config.HttpBindAddress);
+        int port = h.Config.ListenPort;
+        var listener = (HttpListener)typeof(HttpApi).GetField("_listener", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(h.Api)!;
+        listener.Prefixes.Clear();
+        listener.Prefixes.Add($"http://+:{port}/");
+
+        var outside = Knock.OtherAddresses().Where(a => !IPAddress.IsLoopback(a)).ToList();
+        Assert.True(outside.Count > 0, "this test needs a computer with a network address");
+        foreach (var address in outside)
+        foreach (var claimed in new[] { address.ToString(), "127.0.0.1", "localhost" })
+        foreach (var (method, path) in new[]
+        {
+            ("GET", "/"), ("GET", "/index.html"), ("GET", "/health"), ("GET", "/version"),
+            ("GET", "/history"), ("POST", "/execute"), ("GET", "/no-such-page"),
+        })
+        {
+            string answer = Knock.RawWeb(address, port, method, path, $"{claimed}:{port}", ApiHost.Password);
+            Assert.True(answer.StartsWith("HTTP/1.1 403 "), $"{method} {path} on {address}, Host {claimed}: {answer}");
+            Assert.EndsWith("\r\n\r\n", answer); // no body
+        }
+
+        // The same listener, asked on this computer's own loopback address.
+        foreach (var claimed in new[] { "127.0.0.1", "localhost" })
+        {
+            string answer = Knock.RawWeb(IPAddress.Loopback, port, "GET", "/health", $"{claimed}:{port}", ApiHost.Password);
+            Assert.True(answer.StartsWith("HTTP/1.1 200 "), $"Host {claimed}: {answer}");
+        }
     }
 
     // ---- values that are refused ----
