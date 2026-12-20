@@ -114,8 +114,20 @@ finally {
 Check (Wait-Until { (Cmd-Children).Count -eq 0 } 15) 'killing the agent takes the child with it (job object)'
 
 # ---- service mode ----
+# Installed from a folder with a space in its name, by the Windows PowerShell 5.1 every Windows has:
+# it drops quotes inside the arguments it passes to a program, which this one (PowerShell 7) does not.
 $scripts = Join-Path (Split-Path -Parent $PSScriptRoot) 'scripts'
-& (Join-Path $scripts 'install-service.ps1') -ExePath $Exe -ConfigPath $configPath -ServiceName 'SboxServerConsoleSmoke'
+$spaced = Join-Path $work 'with a space'
+New-Item -ItemType Directory -Path $spaced | Out-Null
+$serviceExe = Join-Path $spaced 'SboxServerConsole.exe'
+$serviceConfig = Join-Path $spaced 'config.json'
+Copy-Item -LiteralPath $Exe -Destination $serviceExe
+Copy-Item -LiteralPath $configPath -Destination $serviceConfig
+& "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File (Join-Path $scripts 'install-service.ps1') -ExePath $serviceExe -ConfigPath $serviceConfig -ServiceName 'SboxServerConsoleSmoke'
+Check ($LASTEXITCODE -eq 0) 'install-service.ps1 runs in Windows PowerShell 5.1'
+$servicePath = (Get-CimInstance Win32_Service -Filter "Name = 'SboxServerConsoleSmoke'").PathName
+if ($servicePath) { Write-Host "      service command line: $servicePath" }
+Check ($servicePath -match '^"[^"]+\\with a space\\SboxServerConsole\.exe" --windows-service --config-file "[^"]+\\with a space\\config\.json"$') 'the service command line keeps the quotes around paths with a space'
 try {
     Start-Service -Name 'SboxServerConsoleSmoke'
     Check ((Get-Service 'SboxServerConsoleSmoke').Status -eq 'Running') 'the service starts and reports Running'

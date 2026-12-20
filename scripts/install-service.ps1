@@ -1,4 +1,4 @@
-# Installs SboxServerConsole as a Windows service using sc.exe.
+# Installs SboxServerConsole as a Windows service.
 # Run as Administrator. The exe path and config path you pass here are baked
 # into the service binPath; reinstall to change them. Use absolute paths inside
 # the config file: a service starts in C:\Windows\System32.
@@ -38,24 +38,32 @@ if ($LASTEXITCODE -eq 0) {
     Start-Sleep -Seconds 1
 }
 
-# binPath needs literal quoting because the args contain spaces.
+# Both paths keep their quotes, so a folder with a space in its name works.
 # --windows-service makes the agent talk to the service manager; without it
 # Windows gives up on the service after about 30 seconds (error 1053).
 $binPath = "`"$ExePath`" --windows-service --config-file `"$ConfigPath`""
 
-$args = @(
-    "create", $ServiceName,
-    "binPath=", $binPath,
-    "DisplayName=", $DisplayName,
-    "start=", $Start
-)
-if ($Username) {
-    $args += @("obj=", $Username)
-    if ($Password) { $args += @("password=", $Password) }
-}
+# New-Service hands this line to Windows as it is. Windows PowerShell 5.1 drops the
+# quotes inside an argument it passes to a program, so sc.exe create got the paths
+# without them, and a path with a space did not install.
+$startup = switch ($Start) { "demand" { "Manual" } "disabled" { "Disabled" } default { "Automatic" } }
+New-Service -Name $ServiceName -BinaryPathName $binPath -DisplayName $DisplayName -StartupType $startup | Out-Null
 
-& sc.exe @args | Out-Null
-if ($LASTEXITCODE -ne 0) { throw "sc.exe create failed (exit $LASTEXITCODE)" }
+# The settings New-Service does not have in Windows PowerShell 5.1.
+$change = @()
+if ($Start -eq "delayed-auto") { $change += @("start=", "delayed-auto") }
+if ($Username) {
+    $change += @("obj=", $Username)
+    if ($Password) { $change += @("password=", $Password) }
+}
+if ($change) {
+    & sc.exe config $ServiceName @change | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        $code = $LASTEXITCODE
+        & sc.exe delete $ServiceName | Out-Null
+        throw "sc.exe config failed (exit $code); the service was not installed"
+    }
+}
 
 & sc.exe description $ServiceName $Description | Out-Null
 
