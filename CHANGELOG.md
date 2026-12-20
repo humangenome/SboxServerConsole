@@ -15,6 +15,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 - **Players who left stayed on the list on s&box 26.12.17 and later.** The server now adds the reason to its leave line (`disconnected: timed out`), and SboxServerConsole didn't recognise it. They kept their place in the player list and, with `max-players` set, their slot. Chat that imitates the new line still takes nobody off the list.
 - **The Windows service installs from a folder with a space in its name**, such as `C:\Program Files`. In Windows PowerShell 5.1, `install-service.ps1` lost the quotes around the paths.
+- **An audit log that can't be written no longer stops SboxServerConsole from starting.** The server starts, and the console names the file and the reason. The same warning now appears when the file exists but is read-only. Before, nothing was recorded and nothing said so.
+
+### Added
+
+- **A warning at start while `rcon-password` is still the one from the example config.**
 
 ### Security
 

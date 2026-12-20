@@ -43,6 +43,21 @@ public class CliConfigTests
         Assert.Contains(cfg.Warnings, w => w.Contains("rcon-password is empty"));
     }
 
+    // Read from the example files themselves, so changing the password there can't leave the check behind.
+    [Theory]
+    [InlineData("examples.config.example.json")]
+    [InlineData("examples.config.linux.example.json")]
+    public void TheExamplePasswordIsWarnedAbout(string example)
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(Res.Read(example));
+        var password = doc.RootElement.GetProperty("rcon-password").GetString()!;
+        using var s = new Scratch();
+        const string warning = "rcon-password is still the one from the example config";
+        Assert.Contains(Configs.Parse(s.Dir, "--rcon-password", password).Warnings, w => w.StartsWith(warning));
+        Assert.DoesNotContain(Configs.Parse(s.Dir, "--rcon-password", password + "2").Warnings, w => w.StartsWith(warning));
+        Assert.DoesNotContain(Configs.Parse(s.Dir).Warnings, w => w.StartsWith(warning));
+    }
+
     [Fact]
     public void KnownSettingsRaiseNoUnknownWarning()
     {

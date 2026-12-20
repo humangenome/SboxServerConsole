@@ -88,13 +88,16 @@ int RunAgent(ManualResetEventSlim done)
     // /history, /stream, the dashboard, and panel-proxied console views.
     foreach (var bl in BannerLines()) buffer.Append("agent", bl);
     buffer.Append("agent", "Starting the s&box server. Loading the game can take a minute.");
-    foreach (var w in config.Warnings)
+    void Warn(string w)
     {
         WriteLocalConsoleLine($"[SboxServerConsole] Warning: {w}");
         buffer.Append("agent", $"Warning: {w}");
     }
+    foreach (var w in config.Warnings) Warn(w);
     using var server = new ServerProcess(config, buffer, MirrorChildOutputLine);
     using var audit = new AuditLog(config.AuditLogPath);
+    if (audit.Problem is { } problem)
+        Warn($"Can't write the audit log {audit.Path}: {problem.TrimEnd('.')}. Commands, logins and bans aren't being recorded. Fix the folder's permissions, or set audit-log to another file.");
     using var discord = new DiscordWebhook(config.DiscordWebhookUrl, msg => buffer.Append("system", msg));
     using var banlist = new Banlist(config, server, buffer, audit, discord);
     using var allowlist = new Allowlist(config, server, buffer, audit);
@@ -178,7 +181,7 @@ int RunAgent(ManualResetEventSlim done)
     Status($"Server started (PID {server.ChildPid}): {config.ChildExe}");
     if (config.DashboardEnabled) Status($"Dashboard: {webAddress}/");
     foreach (var notice in config.Notices) Status(notice);
-    if (audit.Enabled) Status($"audit log: {audit.Path}");
+    if (audit.Enabled && audit.Problem is null) Status($"audit log: {audit.Path}");
     if (discord.Enabled) Status("Discord alerts: on");
     if (banlist.Persisted) Status($"banlist persisted to {config.BanlistPath} (connect-regex: {(banlist.ConnectRegexConfigured ? "set" : "unset")})");
     if (allowlist.Persisted) Status($"allowlist persisted to {config.AllowlistPath} (entries: {allowlist.Count}, enforced: {(allowlist.Enforced ? "yes" : "no")})");

@@ -17,9 +17,21 @@ public sealed class AuditLog : IDisposable
     {
         _path = string.IsNullOrWhiteSpace(path) ? null : path;
         if (_path is null) return;
-        var dir = System.IO.Path.GetDirectoryName(_path);
-        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+        try
+        {
+            var dir = System.IO.Path.GetDirectoryName(_path);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+            // Opening the file is the only real test of whether it can be written.
+            bool existed = File.Exists(_path);
+            using (new FileStream(_path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete)) { }
+            if (!existed) try { File.Delete(_path); } catch { /* an empty file does no harm */ }
+        }
+        catch (Exception ex) { Problem = ex.Message; }
     }
+
+    // Why the log could not be written when the agent started, or null. The server runs
+    // without the log, and Record keeps trying, so it fills again once the cause is gone.
+    public string? Problem { get; }
 
     public bool Enabled => _path is not null;
     public string? Path => _path;

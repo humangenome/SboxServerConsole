@@ -139,4 +139,70 @@ public class AuditLogTests
         audit.Record("startup");
         Assert.True(File.Exists(path));
     }
+
+    // ---- a path that can't be written ----
+
+    // Both fail for every user, root included: a folder that can't be made because a file
+    // has its name, and a "file" that is a folder.
+    static string[] BadPaths(Scratch s)
+    {
+        File.WriteAllText(s.File("taken"), "");
+        Directory.CreateDirectory(s.File("folder"));
+        return new[] { Path.Combine(s.File("taken"), "audit.jsonl"), s.File("folder") };
+    }
+
+    [Fact]
+    public void APathThatCannotBeWrittenIsAProblemAndNotACrash()
+    {
+        using var s = new Scratch();
+        foreach (var path in BadPaths(s))
+        {
+            using var audit = new AuditLog(path);
+            Assert.False(string.IsNullOrWhiteSpace(audit.Problem), path);
+            audit.Record("startup"); // must not throw
+        }
+    }
+
+    [Fact]
+    public void AnExistingLogThatCannotBeWrittenIsAProblem()
+    {
+        // Root writes to it anyway, and Windows has no such file mode.
+        if (OperatingSystem.IsWindows() || Environment.UserName == "root") return;
+        using var s = new Scratch();
+        var path = s.File("audit.jsonl");
+        File.WriteAllText(path, "");
+        File.SetUnixFileMode(path, UnixFileMode.UserRead);
+        using var audit = new AuditLog(path);
+        Assert.NotNull(audit.Problem);
+
+        // Fixed while the agent runs: it records again without a restart.
+        File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        audit.Record("startup");
+        Assert.Single(Lines(path));
+    }
+
+    [Fact]
+    public void CheckingThePathLeavesTheLogAsItWas()
+    {
+        using var s = new Scratch();
+        var path = s.File("audit.jsonl");
+        using (var fresh = new AuditLog(path)) Assert.Null(fresh.Problem);
+        Assert.False(File.Exists(path), "an empty log file was left behind");
+        File.WriteAllText(path, "{\"event\":\"old\"}\n");
+        using (var again = new AuditLog(path)) Assert.Null(again.Problem);
+        Assert.Equal("{\"event\":\"old\"}\n", File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void TheAgentSaysSoAndRunsWithoutTheLog()
+    {
+        if (!Configs.CanSpawnShellChild) return;
+        using var s = new Scratch();
+        var path = BadPaths(s)[0];
+        using var agent = AgentProcess.Start(s, ("audit-log", path));
+        agent.WaitUntilUp();
+        Assert.Contains($"Warning: Can't write the audit log {path}: ", agent.Output);
+        Assert.Contains("Commands, logins and bans aren't being recorded.", agent.Output);
+        Assert.DoesNotContain("audit log: ", agent.Output);
+    }
 }

@@ -51,6 +51,9 @@ public sealed class CliConfig
     // The engine's own default when +net_query_port is not on the command line.
     public const int SboxDefaultQueryPort = 27016;
 
+    // The password in examples/*.json, which is public.
+    internal const string ExamplePassword = "change-me-please";
+
     public const string DefaultConnectLineRegex =
         @"(?:^\d{1,2}:\d{2}:\d{2}\s+\S+\s+(?<name>.+?)|\b(?<name>\S+))\s+\[(?<steamid>\d{17})\]\s+is\s+connecting\b";
     public const string DefaultDisconnectLineRegex =
@@ -262,6 +265,8 @@ public sealed class CliConfig
         CheckRegex(config.Warnings, "suppress-regex", suppressLineRegex, "no output lines will be suppressed");
         if (string.IsNullOrEmpty(rconPassword))
             config.Warnings.Add("rcon-password is empty, so you can't log in to the dashboard, the API or RCON until you set one.");
+        else if (rconPassword == ExamplePassword)
+            config.Warnings.Add("rcon-password is still the one from the example config, which anyone can read online. Set your own and restart SboxServerConsole.");
         if (!string.IsNullOrWhiteSpace(bindAddress) && bindAddress is not ("*" or "+") && !bindAddress.Equals("localhost", StringComparison.OrdinalIgnoreCase)
             && !System.Net.IPAddress.TryParse(bindAddress, out _))
             config.Warnings.Add($"bind \"{bindAddress}\" isn't an IP address, so RCON answers only on 127.0.0.1.");
