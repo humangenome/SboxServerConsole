@@ -35,5 +35,5 @@ Out of scope:
 - Vulnerabilities in third-party s&box game packages or addons
 - Anti-cheat and cheating concerns: SboxServerConsole does not provide anti-cheat
 - Console commands doing what an authenticated operator asked for. `POST /execute` is intentionally a full console; protect the RCON password instead.
-- Binding the agent to `0.0.0.0` without a strong password, or terminating TLS. The default bind is `127.0.0.1` and the agent does not speak TLS; put a reverse proxy in front if you expose it.
+- Opening a port to other computers (`http-bind` or `bind` set to `0.0.0.0`) without a strong password, and the lack of TLS. Both ports answer only on `127.0.0.1` by default. The README's "Ports and security" section shows how to reach them through an SSH tunnel.
 - SmartScreen / antivirus warnings on the unsigned release binary. That is documented in the README under "Trust and first run".

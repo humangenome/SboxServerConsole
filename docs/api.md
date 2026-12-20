@@ -18,7 +18,7 @@ against.
 **Wrong passwords.** After 10 wrong passwords from one address inside a minute,
 that address gets `429` on every authenticated route (and its RCON connections
 are closed) for 5 minutes. HTTP and RCON share the count. Loopback callers are
-never locked out, so a local panel or reverse proxy keeps working.
+never locked out, so a local panel or an SSH tunnel keeps working.
 
 Request bodies are capped at 4 KiB; anything larger is rejected with `413`.
 

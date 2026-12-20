@@ -80,6 +80,29 @@ public class ListenAddressTests : IDisposable
         Assert.Contains("http-bind \"my-server\" isn't an address SboxServerConsole can use. Set it to 127.0.0.1", agent.Output);
     }
 
+    // ---- the warning on Linux ----
+
+    [Fact]
+    public void OnLinuxAnOpenWebPartIsWarnedAbout()
+    {
+        if (!Configs.CanSpawnShellChild || !OperatingSystem.IsLinux()) return;
+        using var agent = AgentProcess.Start(_s, ("http-bind", "+"));
+        agent.WaitUntilUp();
+        Assert.Contains("Warning: http-bind is 0.0.0.0, so the dashboard and HTTP API answer other computers. On Linux that isn't safe, even behind a reverse proxy.", agent.Output);
+    }
+
+    [Theory]
+    [InlineData("http-bind", "192.0.2.10", true)]
+    [InlineData("http-bind", "0.0.0.0", true)]
+    [InlineData("http-bind", "127.0.0.1", false)]
+    [InlineData("http-bind", "127.0.0.2", false)] // also this computer only
+    [InlineData("bind", "0.0.0.0", false)]        // RCON is not HttpListener
+    public void TheWarningIsForLinuxAndForAddressesOthersCanReach(string key, string value, bool warned)
+    {
+        var cfg = Configs.Parse(_s.Dir, "--" + key, value);
+        Assert.Equal(warned && OperatingSystem.IsLinux(), cfg.Warnings.Any(w => w.StartsWith($"http-bind is {value}, so the dashboard")));
+    }
+
     // ---- every value, on the real listeners ----
 
     [Theory]

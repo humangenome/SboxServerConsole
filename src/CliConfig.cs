@@ -263,6 +263,11 @@ public sealed class CliConfig
         if (!string.IsNullOrWhiteSpace(bindAddress) && bindAddress is not ("*" or "+") && !bindAddress.Equals("localhost", StringComparison.OrdinalIgnoreCase)
             && !System.Net.IPAddress.TryParse(bindAddress, out _))
             config.Warnings.Add($"bind \"{bindAddress}\" isn't an IP address, so RCON answers only on 127.0.0.1.");
+        // .NET's HttpListener is HTTP.sys on Windows. Everywhere else it is a separate
+        // implementation that gets no security fixes (the README links Microsoft's page), and a
+        // proxy in front passes a bad request on to it all the same.
+        if (OperatingSystem.IsLinux() && !ListenAddress.IsThisComputerOnly(httpBindAddress))
+            config.Warnings.Add($"http-bind is {httpBindAddress}, so the dashboard and HTTP API answer other computers. On Linux that isn't safe, even behind a reverse proxy. Set it to 127.0.0.1 and use an SSH tunnel: https://github.com/HumanGenome/SboxServerConsole#ports-and-security");
         // Until 1.6.4 one setting opened both ports. Whoever used it for the dashboard would
         // otherwise find a dead address after an update and nothing that says why.
         if (string.IsNullOrWhiteSpace(httpBind) && !System.Net.IPAddress.IsLoopback(RconServer.ResolveBind(bindAddress)))

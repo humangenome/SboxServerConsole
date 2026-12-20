@@ -171,9 +171,11 @@ curl -X POST "http://127.0.0.1:27019/execute?collect=1" \
 | 27020 | TCP | Source RCON (game port + 5) |
 
 - Both ports answer only on `127.0.0.1` by default, the computer the server runs on.
-- Each port has its own setting: `http-bind` for the dashboard and HTTP API, `bind` for RCON. `0.0.0.0` opens that port to other computers, once your firewall lets them in. Nothing is encrypted, the password included, so do this only on a network you trust.
+- From another computer, use an SSH tunnel. Run `ssh -L 27019:127.0.0.1:27019 you@your-server` there, leave it open, and open `http://127.0.0.1:27019/` in that computer's browser. For RCON, tunnel port `27020` the same way.
+- To open a port to other computers instead, set its address to `0.0.0.0` and let it through your firewall. `bind` is for RCON, `http-bind` for the dashboard and HTTP API. Nothing is encrypted, the password included, so do this only on a network you trust.
+- On Linux, keep `http-bind` on `127.0.0.1`, and don't put a reverse proxy in front of it either. The dashboard there runs on .NET's `HttpListener`, and [Microsoft's page about it](https://learn.microsoft.com/en-us/dotnet/api/system.net.httplistener#remarks) says why.
 - One password, `--rcon-password`, protects the HTTP API and RCON. Without one, the API answers `503` and RCON stays off.
-- After 10 wrong passwords in a minute, that address is locked out of both for 5 minutes. Local connections are never locked out.
+- After 10 wrong passwords in a minute, that address is locked out of both for 5 minutes. Local connections are never locked out, and an SSH tunnel counts as local.
 - Commands with line breaks or control characters are refused, and the log browser never serves hidden files, dot-files or links, which keeps the agent's own config and anything outside the logs folder out of reach.
 
 Report security problems privately, as described in [SECURITY.md](.github/SECURITY.md).
