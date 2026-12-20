@@ -15,6 +15,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 - **Players who left stayed on the list on s&box 26.12.17 and later.** The server now adds the reason to its leave line (`disconnected: timed out`), and SboxServerConsole didn't recognise it. They kept their place in the player list and, with `max-players` set, their slot. Chat that imitates the new line still takes nobody off the list.
 
+### Security
+
+- **Built on .NET 10.0.16**, Microsoft's December 2026 security release.
+
 ## [1.6.4] - 2026-11-18
 
 ### Fixed

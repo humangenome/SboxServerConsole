@@ -46,7 +46,7 @@ No auth required. Suitable for Docker/Kubernetes liveness probes.
 ### `GET /version`
 
 ```json
-{"sidecar":"SboxServerConsole","version":"1.6.4","child_pid":4567,"child_alive":true}
+{"sidecar":"SboxServerConsole","version":"1.6.5","child_pid":4567,"child_alive":true}
 ```
 
 No auth required, same as `/health`: version probes and upgrade checks run
