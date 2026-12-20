@@ -53,6 +53,7 @@ $config = @{
     'child-port'       = 27015
     'listen-port'      = $port
     'rcon-port'        = 27020
+    'bind'             = '+'
     'rcon-password'    = 'ci-password'
     'shutdown-command' = 'exit'
     'query-poll-sec'   = 0
@@ -72,6 +73,17 @@ try {
     if (-not $argsOk) { Write-Host "      child command line: $childLine" }
     Check $argsOk 'the child receives its arguments exactly as written'
     Check (-not (Test-Path $marker1) -and -not (Test-Path $marker2)) 'nothing in the arguments runs as PowerShell'
+
+    # 'bind' = '+' opens RCON only. HTTP.sys owns the web port, so what counts is whether
+    # the agent answers there, not whether something accepts the connection.
+    $own = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notlike '127.*' -and $_.AddressState -eq 'Preferred' } | Select-Object -First 1).IPAddress
+    $rconOpen = $false
+    $tcp = [Net.Sockets.TcpClient]::new()
+    try { $tcp.Connect($own, 27020); $rconOpen = $tcp.Connected } catch { } finally { $tcp.Dispose() }
+    Check $rconOpen "bind opens RCON on the computer's own address ($own)"
+    $webStatus = 0
+    try { $webStatus = [int](Invoke-WebRequest "http://${own}:$port/health" -TimeoutSec 5 -UseBasicParsing).StatusCode } catch { }
+    Check ($own -and $webStatus -ne 200) "bind does not open the dashboard and API there (status $webStatus)"
 
     $r = Post '/execute?collect=1&wait_ms=2000' '{"cmd":"echo ci-marker-4711"}'
     Check ([bool]($r.output | Where-Object { $_.stream -eq 'stdout' -and $_.line -match 'ci-marker-4711' })) 'a command reaches the child through ConPTY and its output comes back'

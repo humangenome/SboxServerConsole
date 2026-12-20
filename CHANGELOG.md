@@ -4,6 +4,12 @@ All notable changes to SboxServerConsole are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.5] - Unreleased
+
+### Changed
+
+- **The dashboard and HTTP API answer only on `127.0.0.1` unless you set the new `http-bind`.** `bind` is now for RCON only. If you set `bind` to `0.0.0.0` to open the dashboard from another computer, that stops working with this update: use an SSH tunnel, or set `http-bind` as well. [Ports and security](README.md#ports-and-security) explains both. When `bind` opens RCON to other computers and `http-bind` isn't set, the console says so at start.
+
 ## [1.6.4] - 2026-11-18
 
 ### Fixed

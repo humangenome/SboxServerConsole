@@ -11,7 +11,11 @@ public sealed class CliConfig
     public required int ChildPort { get; init; }
     public required int ListenPort { get; init; }
     public required int RconPort { get; init; }
+    // Where RCON listens. The dashboard and HTTP API have their own setting below.
     public required string BindAddress { get; init; }
+    // Where the dashboard and HTTP API listen: a plain IP address, 127.0.0.1 unless
+    // http-bind says otherwise. Never taken from bind.
+    public required string HttpBindAddress { get; init; }
     public required string RconPassword { get; init; }
     public required bool RconDisabled { get; init; }
     public required int BufferSize { get; init; }
@@ -40,6 +44,9 @@ public sealed class CliConfig
     // ignored is how an RCON password or a banlist path goes missing) and regexes
     // that do not compile.
     public List<string> Warnings { get; } = new();
+
+    // Things to know at startup that aren't problems.
+    public List<string> Notices { get; } = new();
 
     // The engine's own default when +net_query_port is not on the command line.
     public const int SboxDefaultQueryPort = 27016;
@@ -125,6 +132,12 @@ public sealed class CliConfig
         int? queryPort = raw.TryGetValue("query-port", out var qp) && int.TryParse(qp, out int qpv) ? qpv : null;
         int queryPollSeconds = Math.Clamp(GetInt("query-poll-sec", 30), 0, 3600);
         string bindAddress = Get("bind", "127.0.0.1");
+        string httpBind = Get("http-bind", "");
+        if (!ListenAddress.TryRead(httpBind, out var httpBindAddress))
+        {
+            Console.Error.WriteLine($"http-bind \"{httpBind}\" isn't an address SboxServerConsole can use. Set it to 127.0.0.1 (this computer only), 0.0.0.0 (every address) or one of this computer's own IPv4 addresses.");
+            return null;
+        }
         string rconPassword = Get("rcon-password", "");
         bool rconDisabled = GetBool("rcon-disabled", false);
         int bufferSize = Math.Clamp(GetInt("buffer-size", 500), 10, 10000);
@@ -211,6 +224,7 @@ public sealed class CliConfig
             ListenPort = listenPort.Value,
             RconPort = rconPort.Value,
             BindAddress = bindAddress,
+            HttpBindAddress = httpBindAddress,
             RconPassword = rconPassword,
             RconDisabled = rconDisabled,
             BufferSize = bufferSize,
@@ -246,6 +260,13 @@ public sealed class CliConfig
         CheckRegex(config.Warnings, "suppress-regex", suppressLineRegex, "no output lines will be suppressed");
         if (string.IsNullOrEmpty(rconPassword))
             config.Warnings.Add("rcon-password is empty, so you can't log in to the dashboard, the API or RCON until you set one.");
+        if (!string.IsNullOrWhiteSpace(bindAddress) && bindAddress is not ("*" or "+") && !bindAddress.Equals("localhost", StringComparison.OrdinalIgnoreCase)
+            && !System.Net.IPAddress.TryParse(bindAddress, out _))
+            config.Warnings.Add($"bind \"{bindAddress}\" isn't an IP address, so RCON answers only on 127.0.0.1.");
+        // Until 1.6.4 one setting opened both ports. Whoever used it for the dashboard would
+        // otherwise find a dead address after an update and nothing that says why.
+        if (string.IsNullOrWhiteSpace(httpBind) && !System.Net.IPAddress.IsLoopback(RconServer.ResolveBind(bindAddress)))
+            config.Notices.Add("The dashboard and HTTP API answer only on 127.0.0.1. Since 1.6.5, bind is for RCON only. To reach them from another computer, see http-bind in the README.");
         return config;
     }
 
@@ -288,7 +309,9 @@ public sealed class CliConfig
               --rcon-port <int>         Source RCON TCP port (default child-port + 5)
               --query-port <int>        sbox A2S UDP port; inferred from +net_query_port, else 27016
               --query-poll-sec <n>      A2S poll interval; 0=disabled (default 30)
-              --bind <addr>             listen address (default 127.0.0.1; use 0.0.0.0 for LAN)
+              --bind <addr>             address RCON listens on (default 127.0.0.1; 0.0.0.0 = every address)
+              --http-bind <addr>        address the dashboard and HTTP API listen on (default 127.0.0.1,
+                                        whatever --bind says; 0.0.0.0 = every address)
               --rcon-password <str>     required for /execute, /stream, /history (any non-empty)
               --rcon-disabled           do not bind the Source RCON TCP listener (HTTP API still works)
               --buffer-size <int>       log ring buffer (10..10000, default 500)

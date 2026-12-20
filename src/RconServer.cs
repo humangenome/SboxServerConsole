@@ -63,7 +63,7 @@ public sealed class RconServer : IDisposable
         _listener = new TcpListener(addr, cfg.RconPort);
     }
 
-    static IPAddress ResolveBind(string s) => s switch
+    internal static IPAddress ResolveBind(string? s) => s switch
     {
         null or "" => IPAddress.Loopback,
         "0.0.0.0" or "*" or "+" => IPAddress.Any,

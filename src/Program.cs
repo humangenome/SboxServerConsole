@@ -153,7 +153,7 @@ int RunAgent(ManualResetEventSlim done)
     }
     catch (Exception ex)
     {
-        Console.Error.WriteLine($"[SboxServerConsole] failed to start HTTP listener on {config.BindAddress}:{config.ListenPort}: {ex.Message}");
+        Console.Error.WriteLine($"[SboxServerConsole] failed to start HTTP listener on {config.HttpBindAddress}:{config.ListenPort}: {ex.Message}");
         audit.Record("http_start_failed", new Dictionary<string, object?> { ["error"] = ex.Message });
         server.Shutdown(TimeSpan.FromSeconds(5));
         return 3;
@@ -173,9 +173,11 @@ int RunAgent(ManualResetEventSlim done)
     // console views (which read /history + /stream).
     void Status(string s) { WriteLocalConsoleLine($"[SboxServerConsole] {s}"); buffer.Append("agent", s); }
 
-    Status($"HTTP API: http://{config.BindAddress}:{config.ListenPort}");
+    string webAddress = $"http://{config.HttpBindAddress}:{config.ListenPort}";
+    Status($"HTTP API: {webAddress}");
     Status($"Server started (PID {server.ChildPid}): {config.ChildExe}");
-    if (config.DashboardEnabled) Status($"Dashboard: http://{config.BindAddress}:{config.ListenPort}/");
+    if (config.DashboardEnabled) Status($"Dashboard: {webAddress}/");
+    foreach (var notice in config.Notices) Status(notice);
     if (audit.Enabled) Status($"audit log: {audit.Path}");
     if (discord.Enabled) Status("Discord alerts: on");
     if (banlist.Persisted) Status($"banlist persisted to {config.BanlistPath} (connect-regex: {(banlist.ConnectRegexConfigured ? "set" : "unset")})");
@@ -199,7 +201,7 @@ int RunAgent(ManualResetEventSlim done)
 
     audit.Record("startup", new Dictionary<string, object?>
     {
-        ["listen"] = $"{config.BindAddress}:{config.ListenPort}",
+        ["listen"] = $"{config.HttpBindAddress}:{config.ListenPort}",
         ["child_pid"] = server.ChildPid,
         ["child_port"] = config.ChildPort,
     });

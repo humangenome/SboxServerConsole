@@ -7,6 +7,7 @@
   "rcon-port":             27020,
   "query-port":            27016,
   "query-poll-sec":        30,
+  "http-bind":             "127.0.0.1",
   "bind":                  "127.0.0.1",
   "rcon-password":         "change-me-please",
   "buffer-size":           1000,

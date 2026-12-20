@@ -1,6 +1,9 @@
 # HTTP API reference
 
-All paths are relative to `http://<bind>:<listen-port>/`.
+All paths are relative to `http://<http-bind>:<listen-port>/`. That is
+`http://127.0.0.1:27019/` for a server on game port 27015, on the server's own
+computer. `--bind` is for RCON and changes nothing here. To call the API from
+another computer, see [Ports and security](../README.md#ports-and-security).
 
 Auth: send either `X-RCON-Password: <pwd>` or `Authorization: Bearer <pwd>` on
 every authenticated route. A client that cannot set headers (a browser

@@ -147,7 +147,7 @@ Every `--flag` also works as a key in the JSON config file, and flags on the com
 ## Usage
 
 - **Dashboard:** open `http://127.0.0.1:<listen-port>/` (the game port + 4 by default) and enter the RCON password. Use `127.0.0.1`, not `localhost`. The dashboard answers only on the address it's set to.
-- **RCON:** connect any Source RCON client to the game port + 5, for example `mcrcon -H your-host -P 27020 -p YourPassword "status"`.
+- **RCON:** connect any Source RCON client to the game port + 5, for example `mcrcon -H 127.0.0.1 -P 27020 -p YourPassword "status"`.
 - **Terminal:** when you start SboxServerConsole in a terminal, the same window shows the server's console and takes commands.
 - **Scripts:** see [`examples/curl.sh`](examples/curl.sh) for curl examples and [`examples/python_client.py`](examples/python_client.py) for a small Python client.
 
@@ -170,7 +170,8 @@ curl -X POST "http://127.0.0.1:27019/execute?collect=1" \
 | 27019 | TCP | HTTP API, dashboard and live console (game port + 4) |
 | 27020 | TCP | Source RCON (game port + 5) |
 
-- Both ports answer only on `127.0.0.1` by default. To reach them from other computers, set `--bind 0.0.0.0` and open the firewall. SboxServerConsole has no HTTPS of its own, so put a reverse proxy in front for that. Have the proxy send `127.0.0.1:<port>` as the Host header (nginx does this by default. In Caddy, use `header_up Host {upstream_hostport}`).
+- Both ports answer only on `127.0.0.1` by default, the computer the server runs on.
+- Each port has its own setting: `http-bind` for the dashboard and HTTP API, `bind` for RCON. `0.0.0.0` opens that port to other computers, once your firewall lets them in. Nothing is encrypted, the password included, so do this only on a network you trust.
 - One password, `--rcon-password`, protects the HTTP API and RCON. Without one, the API answers `503` and RCON stays off.
 - After 10 wrong passwords in a minute, that address is locked out of both for 5 minutes. Local connections are never locked out.
 - Commands with line breaks or control characters are refused, and the log browser never serves hidden files, dot-files or links, which keeps the agent's own config and anything outside the logs folder out of reach.

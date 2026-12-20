@@ -52,15 +52,8 @@ public sealed class HttpApi : IDisposable
         _logs = logs;
         _dashboardHtml = cfg.DashboardEnabled ? LoadDashboardBytes() : null;
         _listener = new HttpListener();
-        // HttpListener prefix host: "127.0.0.1" works literally; "0.0.0.0" must be translated to "+"
-        // (namespace-reservation wildcard) per Microsoft's HttpListener prefix docs.
-        string host = cfg.BindAddress switch
-        {
-            null or "" => "127.0.0.1",
-            "0.0.0.0" or "*" or "+" => "+",
-            _ => cfg.BindAddress,
-        };
-        _listener.Prefixes.Add($"http://{host}:{cfg.ListenPort}/");
+        // http-bind only. The bind setting is for RCON and never opens this port.
+        _listener.Prefixes.Add(ListenAddress.ListenerPrefix(cfg.HttpBindAddress, cfg.ListenPort));
         _buffer.OnAppend += FanOutToStreams;
     }
 
