@@ -40,6 +40,10 @@ jobs:
             --settings tests/SboxServerConsole.Tests/test.runsettings \
             -warnaserror
 
+      # The release workflow refuses a tag that does not hold the release before it.
+      - name: Previous-release check tests
+        run: bash tools/ci/test-check-previous-tag.sh
+
       - name: Changelog has a section for the current version
         shell: bash
         run: |
