@@ -142,7 +142,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\install-service.ps1 -ExePath 
 Start-Service SboxServerConsole
 ```
 
-The service runs as Windows' own LocalSystem account, and the `reg` lines give that account Steam's client files. Keep the server in a folder without spaces in its name. `scripts\uninstall-service.ps1` removes the service.
+The service runs as Windows' own LocalSystem account, and the `reg` lines give that account Steam's client files. Keep the server in a folder without spaces in its name. To remove the service, run this in an administrator PowerShell: `cd C:\sbox-server` then `powershell -ExecutionPolicy Bypass -File .\scripts\uninstall-service.ps1`
 
 ### Linux (x64)
 
