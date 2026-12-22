@@ -70,94 +70,171 @@ See the server's name, player count and player list, its memory and CPU time, an
 
 ### Also built in
 
-- **Source RCON:** the s&box dedicated server has no RCON. SboxServerConsole adds a standard Source RCON port, so any Source RCON client, such as [mcrcon](https://github.com/Tiiffi/mcrcon) or [rcon-cli](https://github.com/itzg/rcon-cli), can run console commands and read the replies.
-- **Crash restarts:** if the server crashes, SboxServerConsole starts it again after a short wait. A server that keeps crashing at start is left stopped after a set number of tries, and SboxServerConsole exits with code 4 so systemd or a Windows service can take over. Restarts you ask for don't count.
-- **Audit log and Discord alerts:** every command, RCON login, ban change, scheduled run and restart is written to an audit log, with a new file every 10 MB. Add a Discord webhook to post joins, leaves, starts and crashes to your channel.
-- **HTTP API:** everything the dashboard does is an HTTP call with JSON in and out, including a live console feed (Server-Sent Events) that picks up where it left off after a reconnect. Reference: [`docs/api.md`](docs/api.md).
+- **Source RCON:** any Source RCON client, such as [mcrcon](https://github.com/Tiiffi/mcrcon) or [rcon-cli](https://github.com/itzg/rcon-cli), can run console commands and read the replies.
+- **Crash restarts:** if the server crashes, SboxServerConsole starts it again after a short wait. If it crashes again after 5 restarts in 10 minutes, SboxServerConsole leaves it stopped and exits with code 4 so systemd or a Windows service can take over. Restarts you ask for don't count.
+- **Audit log and Discord alerts:** every command, RCON login, ban change, scheduled run and restart you ask for is written to an audit log, with a new file every 10 MB. Add a Discord webhook (`discord-webhook`) to post joins and leaves, when SboxServerConsole starts or closes the server, and when it gives up on one that keeps crashing.
+- **HTTP API:** everything the dashboard does is an HTTP call with JSON in and out, including a live console feed (Server-Sent Events) that picks up where it left off after a reconnect. It can also list and read the files in your logs folder (`logs-dir`). Reference: [`docs/api.md`](docs/api.md).
 
 ---
 
 ## Install
 
-You need an s&box dedicated server. Install it with [SteamCMD](https://developer.valvesoftware.com/wiki/SteamCMD) (app `1892930`, no Steam login needed):
+You need an s&box dedicated server. Already have one? Go to [Windows](#windows-x64) or [Linux](#linux-x64).
 
-```bash
-# Windows
-steamcmd +force_install_dir "C:\sbox-server" +login anonymous +app_update 1892930 validate +quit
+### s&box dedicated server
 
-# Linux
-./steamcmd.sh +force_install_dir /opt/sbox-server +login anonymous +app_update 1892930 validate +quit
+Install it with [SteamCMD](https://developer.valvesoftware.com/wiki/SteamCMD) (app `1892930`, no Steam login needed). The server also needs Steam's client files, which it doesn't come with. The commands below point it at the ones SteamCMD has.
+
+**Windows**, in PowerShell, with SteamCMD in `C:\steamcmd`. Skip the two `reg` lines if you have the Steam app on the same PC.
+
+```powershell
+C:\steamcmd\steamcmd.exe +force_install_dir C:\sbox-server +login anonymous +app_update 1892930 validate +quit
+reg add HKCU\SOFTWARE\Valve\Steam\ActiveProcess /v SteamClientDll64 /t REG_SZ /d C:\steamcmd\steamclient64.dll /f
+reg add HKCU\SOFTWARE\Valve\Steam\ActiveProcess /v SteamClientDll /t REG_SZ /d C:\steamcmd\steamclient.dll /f
 ```
 
-The server's command line goes in `child-args`. SboxServerConsole splits it into arguments itself: double quotes group words (`+hostname "My Server"`) and every other character reaches the server as written. SboxServerConsole reads `+port` (the game port) and `+net_query_port` (the A2S port, 27016 if you leave it out). `+game <package> [map]` picks what to run, `+net_game_server_token <token>` gives the server a fixed SteamID ([register one](https://steamcommunity.com/dev/managegameservers) with app ID `1892930`), and `+sv_password <password>` adds password protection (s&box 26.10.27 and later). Facepunch's [dedicated server guide](https://sbox.game/dev/doc/networking/dedicated-servers) lists the rest.
+**Linux**, as a user of its own called `sbox`:
+
+```bash
+sudo useradd -m -U -s /bin/bash sbox
+sudo install -d -o sbox -g sbox /opt/sbox-server
+sudo -iu sbox
+```
+
+Then, as `sbox`, with SteamCMD in `~/steamcmd`:
+
+```bash
+~/steamcmd/steamcmd.sh +force_install_dir /opt/sbox-server +login anonymous +app_update 1892930 validate +quit
+mkdir -p ~/.steam/sdk64
+ln -sf ~/steamcmd/linux64/steamclient.so ~/.steam/sdk64/steamclient.so
+```
+
+Facepunch's [dedicated server guide](https://sbox.game/dev/doc/networking/dedicated-servers) has more on both.
 
 ### Windows (x64)
 
-1. Download `SboxServerConsole.exe` from the [latest release](https://github.com/HumanGenome/SboxServerConsole/releases/latest) and put it next to `sbox-server.exe`.
-2. Copy [`examples/config.example.json`](examples/config.example.json) to `config.json` and set the paths and a strong `rcon-password`.
-3. Run it:
+1. Download [`SboxServerConsole-win-x64.zip`](https://github.com/HumanGenome/SboxServerConsole/releases/latest/download/SboxServerConsole-win-x64.zip) and extract it into `C:\sbox-server`, next to `sbox-server.exe`.
+2. In PowerShell, make your config file from the example and open it:
 
    ```powershell
+   cd C:\sbox-server
+   Copy-Item .\examples\config.example.json .\config.json
+   notepad .\config.json
+   ```
+
+   Set a strong `rcon-password`, your server's name in `child-args` and, if your server is somewhere else, the paths. Write each `\` in a path twice, as the example does.
+3. Run it. If Windows shows "Windows protected your PC", choose **More info**, then **Run anyway**.
+
+   ```powershell
+   Unblock-File .\SboxServerConsole.exe
    .\SboxServerConsole.exe --config-file .\config.json
    ```
 
-4. Optional: install it as a Windows service with automatic restart (run as Administrator):
+4. Open `http://127.0.0.1:27019/` in a browser on the same computer and enter the RCON password. Loading the game can take a minute.
 
-   ```powershell
-   .\scripts\install-service.ps1 -ExePath .\SboxServerConsole.exe -ConfigPath .\config.json
-   Start-Service SboxServerConsole
-   ```
+To start it with Windows, install it as a service. Press Ctrl+C in the window from step 3 first. Then search for PowerShell in the Start menu, right-click it, choose **Run as administrator** and run:
 
-   `SboxServerConsole-win-x64.zip` on the release page has the scripts and examples with the exe.
+```powershell
+cd C:\sbox-server
+reg add HKU\S-1-5-18\SOFTWARE\Valve\Steam\ActiveProcess /v SteamClientDll64 /t REG_SZ /d C:\steamcmd\steamclient64.dll /f
+reg add HKU\S-1-5-18\SOFTWARE\Valve\Steam\ActiveProcess /v SteamClientDll /t REG_SZ /d C:\steamcmd\steamclient.dll /f
+powershell -ExecutionPolicy Bypass -File .\scripts\install-service.ps1 -ExePath .\SboxServerConsole.exe -ConfigPath .\config.json
+Start-Service SboxServerConsole
+```
+
+The service runs as Windows' own LocalSystem account, and the `reg` lines give that account Steam's client files. To remove the service, run this in an administrator PowerShell: `cd C:\sbox-server` then `powershell -ExecutionPolicy Bypass -File .\scripts\uninstall-service.ps1`
 
 ### Linux (x64)
 
-1. Download and unpack the release next to the server:
+1. If you're still `sbox`, go back to your own account with `exit`. Then make the folders the example config writes to, for the user that runs the server (`sbox` here):
+
+   ```bash
+   sudo install -d -o sbox -g sbox /var/log/sboxconsole /var/lib/sboxconsole
+   ```
+
+2. As that user (`sudo -iu sbox`), unpack the release next to the server and make your config file:
 
    ```bash
    cd /opt/sbox-server
    curl -L -o sboxconsole.tar.gz https://github.com/HumanGenome/SboxServerConsole/releases/latest/download/SboxServerConsole-linux-x64.tar.gz
    tar -xzf sboxconsole.tar.gz
+   cp examples/config.linux.example.json sboxconsole.json
+   chmod 600 sboxconsole.json
    ```
 
-2. Copy [`examples/config.linux.example.json`](examples/config.linux.example.json) to `sboxconsole.json` and set the paths and a strong `rcon-password`. `exe` points at the server's own `sbox-server` program.
-3. Run it:
+3. Open `sboxconsole.json` in an editor. Set a strong `rcon-password`, your server's name in `child-args` and, if your server is somewhere else, the paths.
+4. Run it:
 
    ```bash
    ./SboxServerConsole --config-file ./sboxconsole.json
    ```
 
-4. Optional: run it under systemd with the example unit. Edit `User=`, `ExecStart=`, `WorkingDirectory=` and `ReadWritePaths=` first.
+To start it with the computer, use the example systemd unit. Press Ctrl+C first, go back to your own account with `exit`, then:
 
-   ```bash
-   sudo install -d /var/log/sboxconsole /var/lib/sboxconsole
-   sudo cp examples/sboxserverconsole.service /etc/systemd/system/
-   sudo systemctl daemon-reload
-   sudo systemctl enable --now sboxserverconsole
-   ```
+```bash
+sudo cp /opt/sbox-server/examples/sboxserverconsole.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now sboxserverconsole
+```
 
-**On Linux, use 1.4.0 or later.** Older releases can't send commands, kicks or bans to current s&box servers.
+The unit uses the `sbox` user and the folders above. If yours are different, edit `User=`, `Group=`, `ExecStart=`, `WorkingDirectory=` and `ReadWritePaths=` in it first.
+
+### Join your server
+
+When the game has loaded, the server's console shows `Server started!` and a SteamID. Players open the console in s&box and type `connect <SteamID>`, or `connect <SteamID> <password>` if you set one.
+
+The SteamID is new at every start unless you set `+net_game_server_token` (below).
+
+### Server options
+
+The server's own command line goes in `child-args`:
+
+| Option | What it sets |
+|---|---|
+| `+game <package> [map]` | The game to run, and the map |
+| `+hostname "My Server"` | The server's name |
+| `+port 27015` | Game port |
+| `+net_query_port 27016` | A2S query port, which is `27016` if you leave it out |
+| `+maxplayers 16` | Player limit (s&box 26.12.15 and later) |
+| `+sv_password <password>` | Password protection (s&box 26.10.27 and later) |
+| `+net_game_server_token <token>` | Keeps the same SteamID at every start. [Create a token](https://steamcommunity.com/dev/managegameservers) with app ID `590830` |
+
+Double quotes group words, and in the JSON file each one is written `\"`. Every other character reaches the server as written. If you change `+port` or `+net_query_port`, change `child-port` and `query-port` in the config to match. `listen-port` (dashboard and API) and `rcon-port` can stay as they are.
 
 ### Settings
 
 Every `--flag` also works as a key in the JSON config file, and flags on the command line win. Run `SboxServerConsole --help` for the full list. A setting it doesn't know, such as a misspelled key, gets a warning at startup.
 
+### Updating
+
+Stop SboxServerConsole, which stops the server too. Replace the program with the one from the [latest release](https://github.com/HumanGenome/SboxServerConsole/releases/latest), or run the SteamCMD line again to update s&box, and start it. Your config, bans, whitelist and scheduled jobs stay.
+
 ---
 
 ## Usage
 
-- **Dashboard:** open `http://127.0.0.1:<listen-port>/` (the game port + 4 by default) and enter the RCON password. Use `127.0.0.1`, not `localhost`. The dashboard answers only on the address it's set to.
-- **RCON:** connect any Source RCON client to the game port + 5, for example `mcrcon -H 127.0.0.1 -P 27020 -p YourPassword "status"`.
+- **Dashboard:** open `http://127.0.0.1:27019/` (the game port + 4) and enter the RCON password. Use `127.0.0.1`, not `localhost`. The dashboard answers only on the address it's set to.
+- **RCON:** connect any Source RCON client to port `27020` (the game port + 5), for example `mcrcon -H 127.0.0.1 -P 27020 -p YourPassword "status"`.
 - **Terminal:** when you start SboxServerConsole in a terminal, the same window shows the server's console and takes commands.
 - **Scripts:** see [`examples/curl.sh`](examples/curl.sh) for curl examples and [`examples/python_client.py`](examples/python_client.py) for a small Python client.
 
+To use the dashboard or RCON from another computer, see [Ports and security](#ports-and-security).
+
+Run a command and get its output:
+
 ```bash
-# Run a command and get its output
+# Linux
 curl -X POST "http://127.0.0.1:27019/execute?collect=1" \
   -H "X-RCON-Password: YourPassword" -d '{"cmd":"status"}'
 ```
 
-`POST /server/start`, `/server/stop` and `/server/restart` start and stop the game server while SboxServerConsole keeps running. On Windows, send them with `Content-Length: 0` or a `{}` body, or Windows answers `411 Length Required`. `POST /chat` sends a chat message with the server's `say` command. s&box builds before 26.11.24 have no `say` unless the game adds one, and the API answers `422` on those.
+```powershell
+# Windows PowerShell
+Invoke-RestMethod -Method Post "http://127.0.0.1:27019/execute?collect=1" `
+  -Headers @{ "X-RCON-Password" = "YourPassword" } -Body '{"cmd":"status"}'
+```
+
+`POST /server/start`, `/server/stop` and `/server/restart` start and stop the game server while SboxServerConsole keeps running. On Windows, send them with `Content-Length: 0` or a `{}` body, or Windows answers `411 Length Required`. `POST /chat` sends a chat message with the server's `say` command. s&box builds before 26.11.24 have no `say` unless the game adds one, and the API answers `422` on those. Every call is in [`docs/api.md`](docs/api.md), with the [RCON details](docs/api.md#source-rcon) for tool writers.
 
 ---
 
@@ -174,9 +251,9 @@ curl -X POST "http://127.0.0.1:27019/execute?collect=1" \
 - From another computer, use an SSH tunnel. Run `ssh -L 27019:127.0.0.1:27019 you@your-server` there, leave it open, and open `http://127.0.0.1:27019/` in that computer's browser. For RCON, tunnel port `27020` the same way.
 - To open a port to other computers instead, set its address to `0.0.0.0` and let it through your firewall. `bind` is for RCON, `http-bind` for the dashboard and HTTP API. Nothing is encrypted, the password included, so do this only on a network you trust.
 - On Linux, keep `http-bind` on `127.0.0.1`, and don't put a reverse proxy in front of it either. The dashboard there runs on .NET's `HttpListener`, and [Microsoft's page about it](https://learn.microsoft.com/en-us/dotnet/api/system.net.httplistener#remarks) says why.
-- One password, `--rcon-password`, protects the HTTP API and RCON. Without one, the API answers `503` and RCON stays off.
-- After 10 wrong passwords in a minute, that address is locked out of both for 5 minutes. Local connections are never locked out, and an SSH tunnel counts as local.
-- Commands with line breaks or control characters are refused, and the log browser never serves hidden files, dot-files or links, which keeps the agent's own config and anything outside the logs folder out of reach.
+- One password, `rcon-password`, protects the HTTP API and RCON. Without one, the API answers `503` and RCON stays off.
+- After 10 wrong passwords in a minute, that address is locked out of both for 5 minutes. Local connections are never locked out, and everything that comes through a tunnel or a reverse proxy on the same computer counts as local.
+- Commands with line breaks or control characters are refused, and the log browser never serves hidden files, dot-files or links, which keeps SboxServerConsole's own config and anything outside the logs folder out of reach.
 
 Report security problems privately, as described in [SECURITY.md](.github/SECURITY.md).
 
@@ -184,19 +261,21 @@ Report security problems privately, as described in [SECURITY.md](.github/SECURI
 
 ## Trust and first run
 
-On first run, Windows may show "Windows protected your PC". Choose **More info**, then **Run anyway**. If you downloaded the zip in a browser, unblock the file first (`Unblock-File .\SboxServerConsole.exe`). If your company only allows signed programs, build it yourself:
+The program isn't signed, so Windows may show "Windows protected your PC" the first time. To check a download, compare it with `SHA256SUMS` on the [release page](https://github.com/HumanGenome/SboxServerConsole/releases/latest): `Get-FileHash .\SboxServerConsole-win-x64.zip` in PowerShell, or `sha256sum SboxServerConsole-linux-x64.tar.gz` on Linux.
+
+If your company only allows signed programs, build it yourself from a copy of this repository, with the .NET 10 SDK:
 
 ```bash
 dotnet publish src/SboxServerConsole.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o publish/win-x64
 ```
 
-A build of your own won't match the release file byte for byte. To check a download, compare it with `SHA256SUMS` on the release page.
+A build of your own won't match the release file byte for byte.
 
 ---
 
 ## Getting help
 
-- **Bugs and feature requests:** [GitHub issues](https://github.com/HumanGenome/SboxServerConsole/issues). Include your SboxServerConsole version (`GET /version`), the server build (first line of `.version` in the server folder) and SboxServerConsole's console output.
+- **Bugs and feature requests:** [GitHub issues](https://github.com/HumanGenome/SboxServerConsole/issues). Include your SboxServerConsole version (it's printed when it starts), the server build (first line of `.version` in the server folder) and SboxServerConsole's console output.
 - **Problems with the s&box server itself:** [Facepunch's issue tracker](https://github.com/Facepunch/sbox-public/issues).
 - **A server you rent:** ask your host.
 

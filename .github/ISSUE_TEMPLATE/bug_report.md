@@ -18,15 +18,15 @@ assignees: ''
 3.
 
 **Environment**
-- SboxServerConsole version (from `--help` banner or `/version` endpoint):
+- SboxServerConsole version (it's printed when it starts):
 - OS + version (e.g. Windows Server 2022, Ubuntu 22.04):
-- s&box dedicated server build (first line of the `.version` file in the server folder, e.g. 26.10.02):
-- Running as a service / systemd unit / direct launch:
+- s&box dedicated server build (first line of the `.version` file in the server folder, e.g. 26.12.15):
+- How it runs (in a window or terminal, as a Windows service, or under systemd):
 
 **Audit log + console output**
 <!-- Paste the relevant lines from your audit-log path (--audit-log) and the
-     console output around the time of the failure. Redact any RCON passwords
-     or webhook URLs before pasting. -->
+     console output around the time of the failure. Take out RCON passwords,
+     webhook addresses and player names before pasting. -->
 
 ```
 ```

@@ -1,6 +1,9 @@
-# HTTP API reference
+# API reference
 
-All paths are relative to `http://<http-bind>:<listen-port>/`. That is
+Two ways in, one password (`--rcon-password`): the HTTP API, and
+[Source RCON](#source-rcon) at the end of this page.
+
+All HTTP paths are relative to `http://<http-bind>:<listen-port>/`. That is
 `http://127.0.0.1:27019/` for a server on game port 27015, on the server's own
 computer. `--bind` is for RCON and changes nothing here. To call the API from
 another computer, see [Ports and security](../README.md#ports-and-security).
@@ -18,7 +21,9 @@ against.
 **Wrong passwords.** After 10 wrong passwords from one address inside a minute,
 that address gets `429` on every authenticated route (and its RCON connections
 are closed) for 5 minutes. HTTP and RCON share the count. Loopback callers are
-never locked out, so a local panel or an SSH tunnel keeps working.
+never locked out, so a local tool or an SSH tunnel keeps working. Everyone who
+comes through a reverse proxy on the same computer counts as loopback, so limit
+wrong passwords in the proxy too.
 
 Request bodies are capped at 4 KiB; anything larger is rejected with `413`.
 
@@ -88,7 +93,7 @@ stopped.
 {"entries":[{"seq":42,"at":"2026-04-26T20:14:00.123Z","stream":"stdout","line":"..."}]}
 ```
 
-`count` is clamped to `--buffer-size`. Streams include `stdout`, `input`,
+`count` defaults to 100 and is clamped to `--buffer-size`. Streams include `stdout`, `input`,
 `system`, `agent`, `stderr`, and `chat`.
 
 ### `POST /execute[?collect=1]`
@@ -105,11 +110,14 @@ Without `collect`:
 
 With `collect=1`: returns lines that arrived in the next 250 ms.
 `?wait_ms=<n>` overrides that window for a single call and is clamped to
-50-10000:
+50-10000. The output is everything that arrived in the window: the command itself
+(`input`), its reply, and any other line the server printed meanwhile.
 
 ```json
 {"ok":true,"output":[
-  {"seq":99,"stream":"stdout","line":"player count: 0"}
+  {"seq":98,"stream":"input","line":"status"},
+  {"seq":99,"stream":"stdout","line":"'facepunch.sandbox' on 'facepunch.flatgrass'"},
+  {"seq":100,"stream":"stdout","line":"0/32 players"}
 ]}
 ```
 
@@ -182,17 +190,17 @@ gets only that kick.
 The server's output is untrusted input: chat and display names land on it too. With
 the default regexes, only the engine's own lines change the roster: the time prefix,
 nothing shaped like chat (`name: message`) or a typed command before the SteamID, and
-nothing after `is connecting` or `disconnected`. Since s&box 26.12.17 a leave line can go
-on with a reason (`disconnected: <reason>`). It counts only when the name before the
-SteamID is the one that player joined with. A player with `: ` in their name is
+nothing after `is connecting` or `disconnected`. A player with `: ` in their name is
 therefore not listed or counted. A join line that fails this check can still kick a
-banned SteamID, and nothing else.
+banned SteamID, and nothing else. Since s&box 26.12.17 a leave line can go on with a
+reason (`disconnected: <reason>`). It counts only when the name before the SteamID is
+the one that player joined with.
 
 Before refusing a joiner the agent also checks A2S: the players it counts, plus roster
-entries younger than three minutes (a joiner logs its join line before A2S counts it).
+entries younger than a minute (a joiner logs its join line before A2S counts it).
 Under the limit, the joiner gets in, with a console warning and a `full_kick_skipped`
 audit entry. With no A2S answer in the last three polls, the roster alone decides.
-When A2S reports an empty server for a minute, roster entries older than three minutes
+When A2S reports an empty server for a minute, roster entries older than a minute
 are dropped, with a `roster_cleared` audit entry.
 
 `a2s_players` is the authoritative roster the child reports over A2S_PLAYER on
@@ -205,6 +213,14 @@ GET    /bans                       list all
 POST   /bans       {steamid,reason} add a ban (auto-kicks if currently online)
 DELETE /bans/<steamid>             remove a ban
 ```
+
+`GET /bans` returns:
+
+```json
+{"bans":[{"steamid":"76561202255233023","reason":"griefing","added_at":"2026-04-26T20:14:00.000Z","added_by":"127.0.0.1"}]}
+```
+
+`added_by` is the address the request came from.
 
 Persisted to `--banlist` if set; otherwise in-memory only. With the default
 `--connect-regex`, `steamid` must be the SteamID64 of a personal Steam account:
@@ -222,6 +238,8 @@ POST   /allows     {steamid,note}  add an entry
 DELETE /allows/<steamid>           remove an entry
 ```
 
+An entry in `allow` has `steamid`, `note`, `added_at` and `added_by`.
+
 Enforcement is implicit: while the list is **non-empty** (`enforced: true`),
 any connecting steamid not on it is auto-kicked through the same connect-line
 hook the banlist uses. An empty list means an open server. Bans apply either
@@ -236,6 +254,14 @@ POST   /scheduler  {id,schedule,command}         create; returns {"ok":true,"id"
 DELETE /scheduler/<id>                           remove
 POST   /scheduler/<id>/enable                    enable
 POST   /scheduler/<id>/disable                   disable
+```
+
+`GET /scheduler` returns:
+
+```json
+{"jobs":[{"id":"status-check","schedule":"@every 30m","command":"status","enabled":true,
+          "created_at":"2026-04-26T20:14:00.000Z","last_run_at":null,
+          "next_fire_at":"2026-04-26T20:44:00.000Z","run_count":0}]}
 ```
 
 `schedule` accepts:
@@ -257,7 +283,9 @@ POST /server/stop       stop the child if it is running
 POST /server/restart    stop then start
 ```
 
-All three return `{"ok":true}`. `start` on an already-running child and `stop`
+All three return `{"ok":true}`. `stop` and `restart` answer once the server has
+stopped, and one that won't shut down is killed after 15 seconds, so give these
+calls a timeout of at least 30 seconds. `start` on an already-running child and `stop`
 on an already-stopped child both return `409`. `stop` leaves the agent running
 (the dashboard, API and RCON stay up) so `start` can bring the server back.
 `restart` never counts against the auto-restart cap and works with
@@ -280,7 +308,8 @@ GET /logs/<name>?tail=N       read the last N lines of one file
 ```
 
 `GET /logs/<name>` returns `text/plain`, not JSON. `tail` defaults to 500 and
-is clamped to 1-10000. Both routes `404` when `--logs-dir` is not configured.
+is clamped to 1-10000. Both routes `404` when `--logs-dir` is not configured or the
+folder doesn't exist when SboxServerConsole starts.
 Name resolution is confined to `--logs-dir`; traversal outside it `404`s.
 Hidden files and files whose name starts with a dot are never listed or served,
 on any platform: when `--logs-dir` is the server folder they include agent
@@ -301,5 +330,27 @@ reparse point) are never listed or served either, since one can point outside
 | 411 | Windows only, emitted by HTTP.sys: empty-body POST with no `Content-Length` |
 | 413 | Body > 4 KiB |
 | 422 | `/chat`: the server has no `say` command (s&box builds before 26.11.24) |
-| 429 | Stream client cap reached, or too many wrong passwords from this address |
+| 429 | `/stream` client cap reached, or too many wrong passwords from this address |
 | 503 | Child not running, or rcon-password not configured |
+
+## Source RCON
+
+A TCP listener on `--rcon-port` (the game port + 5 by default) that speaks the
+[Source RCON protocol](https://developer.valvesoftware.com/wiki/Source_RCON_Protocol).
+It listens on the `--bind` address, and stays off while `--rcon-password` is empty
+or with `--rcon-disabled`.
+
+- **Login:** send `SERVERDATA_AUTH` (type 3) with the password. The answer is an
+  empty `SERVERDATA_RESPONSE_VALUE`, then `SERVERDATA_AUTH_RESPONSE` with your id,
+  or with id `-1` and a closed connection when the password is wrong. A client that
+  hasn't logged in after 10 seconds is disconnected.
+- **Command:** send `SERVERDATA_EXECCOMMAND` (type 2). The reply is what the server
+  printed in the next 250 ms, which can include lines that aren't about your
+  command. For slow commands use `POST /execute?collect=1&wait_ms=<n>` instead.
+- **Long replies** come as several `SERVERDATA_RESPONSE_VALUE` packets of up to 4096
+  bytes of text each, all with your id. To find the end, send an empty packet of
+  type 0 with another id right after the command: it's answered, empty and with that
+  id, once the reply is complete.
+- **Refused commands:** line breaks and control characters, as on `/execute`. The
+  reply says so, and it says `The server isn't running.` while the server is down.
+- **Limits:** 8 clients at once. An idle client is disconnected after 10 minutes.

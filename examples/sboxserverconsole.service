@@ -1,13 +1,14 @@
 # Example systemd unit for SboxServerConsole on Linux.
 #
-# Install:
+# Install (it runs as the user "sbox", so that user must exist):
+#   sudo install -d -o sbox -g sbox /var/log/sboxconsole /var/lib/sboxconsole
 #   sudo cp examples/sboxserverconsole.service /etc/systemd/system/
 #   sudo systemctl daemon-reload
 #   sudo systemctl enable --now sboxserverconsole
 #
-# Edit User=, ExecStart=, and WorkingDirectory= to match your install before
-# enabling the unit. KillMode=mixed ensures systemd reaps any orphaned
-# sbox-server children if the wrapper itself is killed hard (SIGKILL).
+# Edit User=, Group=, ExecStart=, WorkingDirectory= and ReadWritePaths= to match your
+# install before enabling the unit. KillMode=mixed makes systemd stop any sbox-server
+# process left behind if SboxServerConsole itself is killed hard (SIGKILL).
 [Unit]
 Description=SboxServerConsole (process agent for the s&box dedicated server)
 After=network-online.target
