@@ -142,7 +142,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\install-service.ps1 -ExePath 
 Start-Service SboxServerConsole
 ```
 
-The service runs as Windows' own LocalSystem account, and the `reg` lines give that account Steam's client files. To remove the service, run this in an administrator PowerShell: `cd C:\sbox-server` then `powershell -ExecutionPolicy Bypass -File .\scripts\uninstall-service.ps1`
+The service runs as Windows' own LocalSystem account, and the `reg` lines give that account Steam's client files. The service has full rights on this PC, so let only administrators change `C:\sbox-server` and `C:\steamcmd`. To remove the service, run this in an administrator PowerShell: `cd C:\sbox-server` then `powershell -ExecutionPolicy Bypass -File .\scripts\uninstall-service.ps1`
 
 ### Linux (x64)
 
@@ -250,6 +250,7 @@ Invoke-RestMethod -Method Post "http://127.0.0.1:27019/execute?collect=1" `
 - Both ports answer only on `127.0.0.1` by default, the computer the server runs on.
 - From another computer, use an SSH tunnel. Run `ssh -L 27019:127.0.0.1:27019 you@your-server` there, leave it open, and open `http://127.0.0.1:27019/` in that computer's browser. For RCON, tunnel port `27020` the same way.
 - To open a port to other computers instead, set its address to `0.0.0.0` and let it through your firewall. `bind` is for RCON, `http-bind` for the dashboard and HTTP API. Nothing is encrypted, the password included, so do this only on a network you trust.
+- On Windows, opening the dashboard to other computers needs the service, or a console you started as administrator.
 - On Linux, keep `http-bind` on `127.0.0.1`, and don't put a reverse proxy in front of it either. The dashboard there runs on .NET's `HttpListener`, and [Microsoft's page about it](https://learn.microsoft.com/en-us/dotnet/api/system.net.httplistener#remarks) says why.
 - One password, `rcon-password`, protects the HTTP API and RCON. Without one, the API answers `503` and RCON stays off.
 - After 10 wrong passwords in a minute, that address is locked out of both for 5 minutes. Local connections are never locked out, and everything that comes through a tunnel or a reverse proxy on the same computer counts as local.
