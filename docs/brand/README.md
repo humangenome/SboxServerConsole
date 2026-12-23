@@ -2,14 +2,13 @@
 
 Brand assets for SboxServerConsole.
 
-- `sboxserverconsole-icon.png` - the badge: a terminal prompt inside an open
-  bracket frame, on a dark disc. Transparent outside the disc.
-- `sboxserverconsole-lockup.png` - the badge plus the wordmark, for README
-  headers and anywhere with horizontal room. The wordmark is white with a
-  near-black outline, so it holds on a light page and on a dark one.
-- `sboxserverconsole-mark.svg` - the flat mark: the bracket frame and the screen
-  panel removed and the field inverted to blue, so the prompt still reads at
-  16-32px. This is what the dashboard uses as its favicon.
+- `sboxserverconsole-logo-light.png` and `sboxserverconsole-logo-dark.png` - the
+  round icon and the name, for the README on a light and on a dark page. The
+  letters are Saira ExtraBold (SIL Open Font License).
+- `sboxserverconsole-icon.png` - the round icon at 512 px, transparent outside
+  the disc.
+- `sboxserverconsole-mark.svg` - the same round icon as a vector: a prompt and a
+  cursor in white on blue. This is what the dashboard uses as its favicon.
 
 SboxServerConsole is a community project. Nothing here reproduces Facepunch or
 s&box branding; the blue is the only thing the palette borrows.

@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="docs/brand/sboxserverconsole-lockup.png" alt="SboxServerConsole" width="480">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/sboxserverconsole-logo-dark.png">
+    <img src="docs/brand/sboxserverconsole-logo-light.png" alt="SboxServerConsole" width="480">
+  </picture>
 </p>
 
 # SboxServerConsole
